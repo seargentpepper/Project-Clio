@@ -31,7 +31,7 @@
     "@radix-ui/react-tooltip": "^1.1.6",
     "@replit/codemirror-vim": "^6.4.0",
     "@tanstack/react-virtual": "^3.14.29",
-    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/api": "~2.12.0",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "cmdk": "^1.0.4",
     "lucide-react": "^0.475.0",
