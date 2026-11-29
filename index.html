@@ -1,12 +1,270 @@
 <!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Clio</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clio — Estudio de escritura local y de código abierto</title>
+  <meta name="description"
+    content="Clio: estudio de escritura local, gratuito y multiplataforma. Tres paneles, Markdown híbrido, Corkboard y exportación desacoplada. Tauri v2 + Rust + React 19.">
+  <style>
+    :root {
+      --bg: #faf7f0;
+      --fg: #22201c;
+      --muted: #6b665c;
+      --accent: #b7410e;
+      --card: #fff;
+      --line: #e4ddcf;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17161a;
+        --fg: #ece8df;
+        --muted: #a29d92;
+        --card: #201f24;
+        --line: #33313a;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font: 17px/1.6 Georgia, "Times New Roman", serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    main,
+    header,
+    footer {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    header {
+      padding-top: 4.5rem;
+      padding-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 3.2rem;
+      margin: 0 0 .5rem;
+      letter-spacing: -.02em;
+    }
+
+    h2 {
+      margin-top: 3rem;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: .4rem;
+    }
+
+    p.lead {
+      font-size: 1.25rem;
+      color: var(--muted);
+      max-width: 42rem;
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    .btn {
+      display: inline-block;
+      padding: .6rem 1.1rem;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-family: system-ui, sans-serif;
+      margin: .25rem .5rem .25rem 0;
+    }
+
+    .btn.alt {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+    }
+
+    .card h3 {
+      margin: .2rem 0 .4rem;
+      font-size: 1.05rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .95rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: system-ui, sans-serif;
+      font-size: .95rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: .55rem .6rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    .status {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    code {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: .05rem .35rem;
+      border-radius: 4px;
+      font-size: .9em;
+    }
+
+    pre {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+
+    footer {
+      padding-top: 2rem;
+      padding-bottom: 3rem;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Clio</h1>
+    <p class="lead">Estudio de escritura local, gratuito y de código abierto para Windows, macOS y Linux. 94% Ulysses,
+      3% Scrivener, 3% NEO. Ninguna palabra escrita se pierde.</p>
+    <a class="btn" href="README.md">Leer el README</a>
+    <a class="btn alt" href="CONTRIBUTING.md">Cómo contribuir</a>
+    <a class="btn alt" href="Clio.md">Visión y hoja de ruta</a>
+  </header>
+
+  <main>
+    <p><strong>Estado:</strong> pre-alfa. Existe el cascarón de la aplicación; el motor de archivos está en
+      construcción. Aún no hay instalador.</p>
+
+    <h2>Qué es</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Tus archivos, tu disco</h3>
+        <p>Cada hoja es un archivo Markdown con frontmatter YAML. Sin cuenta, sin nube, sin telemetría.</p>
+      </div>
+      <div class="card">
+        <h3>Tres paneles</h3>
+        <p>Biblioteca, lista de hojas y editor, más un inspector derecho y Modo Concentración.</p>
+      </div>
+      <div class="card">
+        <h3>Nativo con Rust</h3>
+        <p>Tauri v2 en lugar de Electron: escrituras atómicas, índice y exportación en Rust.</p>
+      </div>
+      <div class="card">
+        <h3>Exportación desacoplada</h3>
+        <p>Redacta una vez; maqueta después con hojas de estilo (Typst y Pandoc, planificado).</p>
+      </div>
+    </div>
+
+    <h2>Para quién es</h2>
+    <ul>
+      <li>Novelistas y autores de series con manuscritos largos.</li>
+      <li>Investigadores y tesistas que necesitan citas y exportación académica.</li>
+      <li>Ensayistas y periodistas que valoran la escritura sin distracciones.</li>
+      <li>Usuarios de Windows y Linux que quieren un flujo estilo Ulysses.</li>
+      <li>Desarrolladores Rust y React interesados en un proyecto guiado por especificaciones.</li>
+    </ul>
+
+    <h2>Avance</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Hito</th>
+          <th>Estado</th>
+          <th>Contenido</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Preparación SDD</td>
+          <td class="status">Cerrada</td>
+          <td>Visión, metodología, contratos y registros</td>
+        </tr>
+        <tr>
+          <td>Etapa 0 — Cascarón</td>
+          <td class="status">Cerrada</td>
+          <td>Ventana nativa, 3 paneles, paleta, 3 temas, 19 idiomas</td>
+        </tr>
+        <tr>
+          <td>Etapa 1 — Motor de archivos</td>
+          <td class="status">En curso</td>
+          <td>Carpetas Markdown/YAML, vigilancia, índice</td>
+        </tr>
+        <tr>
+          <td>Etapas 2–3 — Editor y Ulysses</td>
+          <td class="status">Próximo</td>
+          <td>CodeMirror 6, filtros inteligentes, Glue</td>
+        </tr>
+        <tr>
+          <td>Etapas 4–5 — Estructura y publicación</td>
+          <td class="status">Próximo</td>
+          <td>Corkboard, Split View, Snapshots, exportación</td>
+        </tr>
+        <tr>
+          <td>Etapa 6 — Pulido</td>
+          <td class="status">Próximo</td>
+          <td>Ortografía, respaldos, migrador NEO</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Probarlo desde el código</h2>
+    <pre><code>cd clio
+npm install
+npm run tauri dev</code></pre>
+    <p>Requiere Node.js 20+, Rust estable y los prerrequisitos de <a
+        href="https://v2.tauri.app/start/prerequisites/">Tauri v2</a>.</p>
+
+    <h2>Documentación</h2>
+    <ul>
+      <li><a href="README.md">README</a> — arquitectura, estructura y comandos.</li>
+      <li><a href="CONTRIBUTING.md">CONTRIBUTING</a> — flujo de contribución SDD.</li>
+      <li><a href="CHANGELOG.md">CHANGELOG</a> — historial por iteración.</li>
+      <li><a href="docs/constitution.md">Constitución</a> — principios innegociables.</li>
+    </ul>
+  </main>
+
+  <footer>
+    Licencia MIT. Parte de la semilla conceptual de <a href="https://github.com/hughhowey/neo">NEO</a> (Hugh Howey,
+    MIT).
+  </footer>
+</body>
+
 </html>

@@ -1,0 +1,58 @@
+name: 'publish'
+on:
+  workflow_dispatch: # Permite activación manual
+  push:
+    branches:
+      - release # Se activa al hacer push a la rama release
+
+jobs:
+  publish-tauri:
+    permissions:
+      contents: write # Necesario para crear releases
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'macos-latest' # Para macOS
+            args: '--target aarch64-apple-darwin'
+          - platform: 'macos-latest' # Para macOS (Intel)
+            args: '--target x86_64-apple-darwin'
+          - platform: 'ubuntu-22.04' # Para Linux
+            args: ''
+          - platform: 'windows-latest' # Para Windows
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          # Instala los targets necesarios para la compilación cruzada en macOS
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: install dependencies (ubuntu only)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: install frontend dependencies
+        run: npm install # O yarn, pnpm según tu proyecto
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: app-v__VERSION__ # __VERSION__ será reemplazado automáticamente por el número de versión
+          releaseName: 'Clio v__VERSION__'
+          releaseBody: 'Descarga los instaladores de la última versión.'
+          releaseDraft: true # Primero crea un borrador de release, puedes publicarlo manualmente después de revisarlo
+          prerelease: false
+          args: ${{ matrix.args }}
