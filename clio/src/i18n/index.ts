@@ -1,0 +1,250 @@
+export interface LocaleSummary {
+  code: string;
+  name: string;
+}
+
+type TranslationEntry = string | Record<string, string>;
+type RawCatalog = Record<string, TranslationEntry | { name?: string } | unknown>;
+
+const RAW_MODULES = import.meta.glob('./locales/*.json', {
+  eager: true,
+  import: 'default',
+}) as Record<string, RawCatalog>;
+
+const WORKBENCH_DEFAULTS: Record<string, Record<string, string>> = {
+  es: {
+    Library: 'Biblioteca',
+    Sheets: 'Hojas',
+    Inspector: 'Inspector',
+    'Concentration Mode': 'Modo Concentración',
+    'Search Library': 'Buscar en Biblioteca',
+    'Smart Filters': 'Filtros Inteligentes',
+    'All Sheets': 'Todas las hojas',
+    'Modified Today': 'Modificadas hoy',
+    Darlings: 'Recortes (Darlings)',
+    Trash: 'Papelera',
+    Light: 'Claro',
+    Paper: 'Papel',
+    Night: 'Noche',
+    'Toggle Library': 'Alternar Biblioteca',
+    'Toggle Sheet List': 'Alternar Lista de Hojas',
+    'Toggle Inspector': 'Alternar Inspector',
+    'Toggle Concentration Mode': 'Alternar Modo Concentración',
+    'Command Palette': 'Paleta de Comandos',
+    'Type a command or search…': 'Escribe un comando o busca…',
+    'No matching commands': 'Sin comandos coincidentes',
+    'Could not save preferences to disk': 'No se pudieron guardar las preferencias en disco',
+    'Could not save preferences to disk — permission denied':
+      'No se pudieron guardar las preferencias en disco: permiso denegado',
+    'Goal Progress': 'Progreso de Meta',
+    Words: 'Palabras',
+    Characters: 'Caracteres',
+    'Local Library': 'Biblioteca Local',
+    'Untitled Sheet': 'Hoja sin título',
+    'Stage 0 Workbench Ready': 'Estudio listo para manuscritos locales',
+    'Minimize window': 'Minimizar ventana',
+    'Maximize or restore window': 'Maximizar o restaurar ventana',
+    'Close window': 'Cerrar ventana',
+  },
+  fr: {
+    Library: 'Bibliothèque',
+    Sheets: 'Feuilles',
+    Inspector: 'Inspecteur',
+    'Concentration Mode': 'Mode Concentration',
+    'Search Library': 'Rechercher dans la bibliothèque',
+    'Smart Filters': 'Filtres intelligents',
+    'All Sheets': 'Toutes les feuilles',
+    'Modified Today': "Modifiées aujourd'hui",
+    Light: 'Clair',
+    Paper: 'Papier',
+    Night: 'Nuit',
+    'Toggle Library': 'Afficher/masquer la bibliothèque',
+    'Toggle Sheet List': 'Afficher/masquer les feuilles',
+    'Toggle Inspector': "Afficher/masquer l'inspecteur",
+    'Toggle Concentration Mode': 'Activer/désactiver le mode concentration',
+    'Command Palette': 'Palette de commandes',
+    'Type a command or search…': 'Tapez une commande ou recherchez…',
+    'No matching commands': 'Aucune commande correspondante',
+    'Could not save preferences to disk':
+      "Impossible d'enregistrer les préférences sur le disque",
+    'Could not save preferences to disk — permission denied':
+      "Impossible d'enregistrer les préférences : accès refusé",
+    'Goal Progress': "Progression de l'objectif",
+    Words: 'Mots',
+    Characters: 'Caractères',
+    'Local Library': 'Bibliothèque locale',
+    'Untitled Sheet': 'Feuille sans titre',
+    'Stage 0 Workbench Ready': 'Atelier prêt pour vos manuscrits locaux',
+    'Minimize window': 'Réduire la fenêtre',
+    'Maximize or restore window': 'Agrandir ou restaurer la fenêtre',
+    'Close window': 'Fermer la fenêtre',
+  },
+  de: {
+    Library: 'Bibliothek',
+    Sheets: 'Blätter',
+    Inspector: 'Inspektor',
+    'Concentration Mode': 'Konzentrationsmodus',
+    Light: 'Hell',
+    Paper: 'Papier',
+    Night: 'Nacht',
+  },
+  pt: {
+    Library: 'Biblioteca',
+    Sheets: 'Folhas',
+    Inspector: 'Inspetor',
+    'Concentration Mode': 'Modo Concentração',
+    Light: 'Claro',
+    Paper: 'Papel',
+    Night: 'Noite',
+  },
+};
+
+const CATALOGS = new Map<string, RawCatalog>();
+
+for (const [path, content] of Object.entries(RAW_MODULES)) {
+  const match = path.match(/\/([a-zA-Z0-9-]+)\.json$/);
+  if (!match) continue;
+  const code = match[1];
+  if (code.startsWith('_')) continue;
+  CATALOGS.set(code, content);
+}
+
+let activeLocale = 'en';
+let activeDict: Record<string, TranslationEntry> = {};
+let englishBase: Record<string, TranslationEntry> = extractEntries(CATALOGS.get('en'));
+let pluralRules = safePluralRules('en');
+let numberFormat = safeNumberFormat('en');
+
+function safePluralRules(code: string): Intl.PluralRules {
+  try {
+    return new Intl.PluralRules(code);
+  } catch {
+    return new Intl.PluralRules('en');
+  }
+}
+
+function safeNumberFormat(code: string): Intl.NumberFormat {
+  try {
+    return new Intl.NumberFormat(code);
+  } catch {
+    return new Intl.NumberFormat('en');
+  }
+}
+
+function extractEntries(raw?: RawCatalog): Record<string, TranslationEntry> {
+  if (!raw) return {};
+  const out: Record<string, TranslationEntry> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    if (key === '_meta') continue;
+    if (typeof val === 'string' || (val && typeof val === 'object')) {
+      out[key] = val as TranslationEntry;
+    }
+  }
+  return out;
+}
+
+export function getSupportedLocales(): LocaleSummary[] {
+  const list: LocaleSummary[] = [];
+  for (const [code, catalog] of CATALOGS.entries()) {
+    const meta = catalog._meta as { name?: string } | undefined;
+    list.push({
+      code,
+      name: meta?.name?.trim() || code,
+    });
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function resolveLocaleCode(requested: string): string {
+  const normalized = (requested || 'en').trim().replace(/_/g, '-');
+  for (const key of CATALOGS.keys()) {
+    if (key.toLowerCase() === normalized.toLowerCase()) {
+      return key;
+    }
+  }
+  const base = normalized.split('-')[0];
+  for (const key of CATALOGS.keys()) {
+    if (key.toLowerCase() === base.toLowerCase()) {
+      return key;
+    }
+  }
+  return 'en';
+}
+
+function buildMergedDict(code: string): Record<string, TranslationEntry> {
+  if (code === 'en') {
+    return extractEntries(CATALOGS.get('en'));
+  }
+  const baseCode = code.split('-')[0];
+  const merged: Record<string, TranslationEntry> = {};
+
+  if (WORKBENCH_DEFAULTS[baseCode]) {
+    Object.assign(merged, WORKBENCH_DEFAULTS[baseCode]);
+  }
+  if (baseCode !== code && CATALOGS.has(baseCode)) {
+    Object.assign(merged, extractEntries(CATALOGS.get(baseCode)));
+  }
+  if (WORKBENCH_DEFAULTS[code]) {
+    Object.assign(merged, WORKBENCH_DEFAULTS[code]);
+  }
+  if (CATALOGS.has(code)) {
+    Object.assign(merged, extractEntries(CATALOGS.get(code)));
+  }
+  return merged;
+}
+
+export function setActiveLocale(code: string): string {
+  const resolved = resolveLocaleCode(code);
+  activeLocale = resolved;
+  englishBase = extractEntries(CATALOGS.get('en'));
+  activeDict = buildMergedDict(resolved);
+  pluralRules = safePluralRules(resolved);
+  numberFormat = safeNumberFormat(resolved);
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = resolved;
+  }
+  return resolved;
+}
+
+export function getActiveLocale(): string {
+  return activeLocale;
+}
+
+function pickVariant(
+  entry: TranslationEntry | undefined,
+  rules: Intl.PluralRules,
+  vars?: Record<string, string | number>,
+): string | null {
+  if (!entry) return null;
+  if (typeof entry === 'string') {
+    return entry.length > 0 ? entry : null;
+  }
+  const count = vars && typeof vars.n === 'number' ? vars.n : 0;
+  const category = rules.select(count);
+  return entry[category] ?? entry.other ?? null;
+}
+
+function interpolate(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (match, token: string) => {
+    if (!(token in vars)) return match;
+    const val = vars[token];
+    return typeof val === 'number' ? numberFormat.format(val) : String(val);
+  });
+}
+
+export function t(key: string, vars?: Record<string, string | number>): string {
+  let resolved = pickVariant(activeDict[key], pluralRules, vars);
+  if (resolved === null) {
+    const enRules = activeLocale === 'en' ? pluralRules : safePluralRules('en');
+    resolved = pickVariant(englishBase[key], enRules, vars);
+  }
+  return interpolate(resolved ?? key, vars);
+}
+
+export function formatNumber(value: number): string {
+  return numberFormat.format(value);
+}
+
+setActiveLocale('en');

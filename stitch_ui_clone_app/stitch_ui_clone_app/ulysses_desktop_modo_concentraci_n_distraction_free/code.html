@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Shawn Blanc's Ulysses Setup — Ulysses Focus Mode</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Custom Configuration -->
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF9F6',
+            'paper-darker': '#F3F2EE',
+            'ulysses-blue': '#0A84FF',
+            'ulysses-accent': '#2C84FA',
+            'ulysses-cyan': '#22D3EE',
+            'ulysses-marker': 'rgba(10, 132, 255, 0.12)',
+            'mac-red': '#FF5F56',
+            'mac-yellow': '#FFBD2E',
+            'mac-green': '#27C93F',
+          },
+          fontFamily: {
+            serif: ['Georgia', 'Cambria', 'Baskerville', 'serif'],
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'],
+            mono: ['"SF Mono"', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          boxShadow: {
+            'floating-bar': '0 8px 30px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04)',
+            'floating-pill': '0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.03)',
+            'hud-panel': '0 20px 40px -15px rgba(0,0,0,0.12), 0 0 1px 1px rgba(0,0,0,0.05)',
+          }
+        }
+      }
+    }
+  </script>
+<!-- Custom Styles: Focus Mode & Ulysses Markdown XL Formatting -->
+<style data-purpose="custom-typography">
+    /* Custom subtle Markdown syntax tags styling mimicking Ulysses Markdown XL */
+    .md-tag {
+      font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      color: #0A84FF;
+      font-weight: 500;
+      opacity: 0.85;
+      user-select: none;
+    }
+    .md-code-pill {
+      background-color: #EAE8E3;
+      border: 1px solid rgba(0,0,0,0.06);
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 0.9em;
+      color: #374151;
+    }
+    .md-link-pill {
+      background-color: #E1EFFE;
+      border-radius: 4px;
+      padding: 0.08rem 0.3rem;
+      color: #1A56DB;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .quote-stripe {
+      border-left: 2.5px solid #2C84FA;
+      background: linear-gradient(90deg, rgba(44,132,250,0.04) 0%, rgba(250,249,246,0) 100%);
+    }
+    /* Auto-hide top toolbar with smooth hover trigger */
+    .top-toolbar-trigger:hover .collapsible-bar,
+    .collapsible-bar:hover,
+    .pinned-toolbar {
+      opacity: 1 !important;
+      transform: translateY(0) !important;
+      pointer-events: auto !important;
+    }
+  </style>
+<style data-purpose="typewriter-focus-styling">
+    /* Line and Paragraph Focus Mode states */
+    .focus-dimmed {
+      opacity: 0.38;
+      transition: opacity 0.25s ease, filter 0.25s ease;
+    }
+    .focus-dimmed:hover {
+      opacity: 0.8;
+    }
+    .focus-active {
+      opacity: 1 !important;
+      position: relative;
+    }
+    .focus-active::after {
+      content: "";
+      position: absolute;
+      left: -20px;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      background-color: #0A84FF;
+      border-radius: 9999px;
+      opacity: 0.7;
+    }
+    /* Smooth custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-paper text-[#1F2428] font-sans antialiased min-h-screen selection:bg-[#B4D7FE] selection:text-[#0f172a] relative overflow-x-hidden flex flex-col justify-between">
+<!-- BEGIN: TopWindowChrome -->
+<!-- Subtle auto-revealing or permanent top floating header bar -->
+<header class="top-toolbar-trigger fixed top-0 left-0 right-0 z-40 pt-2 px-4 transition-all duration-300">
+<div class="collapsible-bar flex items-center justify-between max-w-5xl mx-auto h-11 px-4 rounded-xl bg-white/85 backdrop-blur-md border border-black/5 shadow-floating-bar transition-all duration-300 opacity-90 hover:opacity-100">
+<!-- Window Controls (macOS Traffic Lights) & Sidebar Expander -->
+<div class="flex items-center space-x-3" data-purpose="mac-window-controls">
+<div class="flex items-center space-x-2 mr-2">
+<button class="w-3 h-3 rounded-full bg-mac-red hover:brightness-90 transition-all border border-black/10" title="Close"></button>
+<button class="w-3 h-3 rounded-full bg-mac-yellow hover:brightness-90 transition-all border border-black/10" title="Minimize"></button>
+<button class="w-3 h-3 rounded-full bg-mac-green hover:brightness-90 transition-all border border-black/10 flex items-center justify-center group" title="Restore Windowed Mode">
+<span class="opacity-0 group-hover:opacity-100 text-[8px] text-green-900 leading-none">⤢</span>
+</button>
+</div>
+<div class="h-4 w-px bg-gray-200 mx-1"></div>
+<!-- Sidebar reveal toggles (subtle shortcuts) -->
+<div class="flex items-center gap-1 text-gray-500">
+<button class="p-1.5 hover:bg-black/5 rounded-md text-gray-600 transition-colors flex items-center gap-1 text-xs" id="toggle-library" title="Show Library (⌘1)">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M4 6h16M4 12h8m-8 6h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg>
+<span class="text-[11px] font-mono opacity-60">⌘1</span>
+</button>
+<button class="p-1.5 hover:bg-black/5 rounded-md text-gray-600 transition-colors flex items-center gap-1 text-xs" id="toggle-sheets" title="Show Sheet List (⌘2)">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg>
+<span class="text-[11px] font-mono opacity-60">⌘2</span>
+</button>
+</div>
+</div>
+<!-- Center Document Breadcrumb & Status -->
+<div class="flex items-center text-xs text-gray-500 tracking-tight gap-1.5">
+<span class="hover:text-gray-800 cursor-pointer">iCloud</span>
+<span class="text-gray-300">›</span>
+<span class="hover:text-gray-800 cursor-pointer">Blanc Media Articles</span>
+<span class="text-gray-300">›</span>
+<span class="font-medium text-gray-800">Shawn Blanc's Ulysses Setup</span>
+</div>
+<!-- Right Navigation Actions: Goal Ring & Inspector Switch -->
+<div class="flex items-center space-x-2" data-purpose="writing-status-quickview">
+<!-- Writing Target Mini Pill -->
+<div class="flex items-center gap-2 bg-black/[0.03] border border-black/5 rounded-full px-2.5 py-1 text-xs text-gray-600 hover:bg-black/[0.06] cursor-pointer transition">
+<!-- Circular mini SVG progress ring -->
+<svg class="w-3.5 h-3.5 text-ulysses-blue -rotate-90" viewbox="0 0 36 36">
+<path class="text-gray-200" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="4"></path>
+<path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="85, 100" stroke-linecap="round" stroke-width="4"></path>
+</svg>
+<span class="font-medium text-[11px] text-gray-700">850 / 1,000 w</span>
+</div>
+<!-- 2 min read indicator -->
+<div class="hidden sm:flex items-center text-gray-400 text-xs gap-1">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg>
+<span>2 min read</span>
+</div>
+<div class="h-4 w-px bg-gray-200 mx-1"></div>
+<!-- Inspector Toggle Button -->
+<button class="p-1.5 hover:bg-black/5 rounded-md text-gray-600 transition-colors flex items-center gap-1 text-xs" id="toggle-inspector" title="Toggle Inspector &amp; Attachments (⌘4)">
+<svg class="w-4 h-4 text-ulysses-blue" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg>
+<span class="text-[11px] font-mono opacity-60">⌘4</span>
+</button>
+<!-- Exit Fullscreen Button -->
+<button class="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md text-xs font-medium transition" id="exit-focus-btn" title="Exit Focus Mode (Esc)">
+          Exit Fullscreen
+        </button>
+</div>
+</div>
+</header>
+<!-- END: TopWindowChrome -->
+<!-- BEGIN: MainFocusWritingSanctuary -->
+<main class="w-full flex-1 flex justify-center items-start pt-24 pb-36 px-6 sm:px-10 md:px-16" data-purpose="distraction-free-editor-viewport">
+<!-- Ulysses Document Content Container (Classic Ulysses Width & Typography) -->
+<article class="w-full max-w-[690px] text-left pt-6 selection:bg-[#C2E0FF]">
+<!-- Document Title & Header Area -->
+<div class="mb-10" data-purpose="document-header">
+<!-- Level 1 Heading with Markdown XL Tag -->
+<div class="group flex items-start gap-2 -ml-8 sm:-ml-9">
+<span class="md-tag text-3xl font-light select-none w-7 text-right mt-1 opacity-70 group-hover:opacity-100 transition-opacity">#</span>
+<h1 class="text-4xl sm:text-[44px] font-bold text-[#111827] tracking-tight leading-[1.18] flex-1">
+            Shawn Blanc's Ulysses Setup
+          </h1>
+</div>
+<!-- Tag badge / Pill (like Ulysses native VIDEO tag in screenshot) -->
+<div class="mt-4 flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold tracking-wider bg-gray-200 text-gray-700 uppercase font-mono">
+            VIDEO
+          </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-normal text-emerald-800 bg-emerald-50 border border-emerald-200/80">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Published
+          </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs text-blue-700 bg-blue-50 border border-blue-200/70 font-mono">
+            Ulysses
+          </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs text-indigo-700 bg-indigo-50 border border-indigo-200/70 font-mono">
+            TSS Blog
+          </span>
+</div>
+</div>
+<!-- Markdown Blockquote / Note Callout (Matches SCREEN_1) -->
+<div class="quote-stripe pl-4 py-2.5 mb-10 rounded-r-lg" data-purpose="editor-quote-callout">
+<p class="text-lg italic text-[#374151] leading-relaxed font-serif">
+<span class="text-ulysses-blue font-mono font-normal not-italic text-sm mr-1 select-none">_</span>This video is from our <a class="underline text-ulysses-blue decoration-blue-300 hover:text-blue-700" href="#">Learn Ulysses course</a>, which is on sale for 50% off right now.<span class="text-ulysses-blue font-mono font-normal not-italic text-sm ml-0.5 select-none">_</span>
+</p>
+</div>
+<!-- Focused Editor Content Paragraphs with subtle Ulysses Typewriter styling -->
+<div class="space-y-7 text-[19px] leading-[1.75] text-[#24292f] font-sans font-normal tracking-[-0.012em]" data-purpose="markdown-content" id="writing-body">
+<!-- Paragraph 1 -->
+<p class="focus-dimmed transition-all duration-200">
+          I've been using <span class="md-code-pill font-mono">Ulysses</span> as pretty much my <span class="md-code-pill font-mono">one and only</span> writing app since about 2017. In some of the other videos in the <a class="text-ulysses-blue hover:underline font-medium" href="#">Learn Ulysses</a> course, you'll see why: the sheer lack of clutter allows your thought process to flow uninterrupted from outline straight into publishing.
+        </p>
+<!-- Paragraph 2 (Currently Active Focus Paragraph) -->
+<div class="focus-active transition-all duration-200">
+<p class="text-[#111827]">
+            When you enter full screen mode in Ulysses on the Mac, everything non-essential dissolves into the background. You’re not wrestling with file pickers, complex toolbar ribbons, or window borders. It is just your ideas, pure semantic Markdown, and your keyboard.
+            <span class="inline-block w-0.5 h-5 bg-ulysses-blue ml-0.5 align-middle animate-pulse"></span>
+</p>
+</div>
+<!-- Heading 2 with Markdown XL tag -->
+<div class="group flex items-start gap-2 -ml-8 sm:-ml-9 pt-4">
+<span class="md-tag text-2xl font-light select-none w-7 text-right mt-0.5 opacity-70 group-hover:opacity-100">##</span>
+<h2 class="text-2xl font-bold text-gray-900 tracking-tight leading-snug">
+            1. Structuring the Library: The Group Hierarchy
+          </h2>
+</div>
+<!-- Paragraph 3 -->
+<p class="focus-dimmed transition-all duration-200">
+          My primary organizing principle relies on context rather than formats. Top-level groups are strictly separated between <mark class="bg-ulysses-marker px-1 py-0.5 rounded text-gray-900">Active Projects</mark>, <span class="italic text-gray-700">Ongoing Columns</span>, and the broad <span class="md-code-pill">Archive</span>. When a writing project is current, it stays prominently at the top of the group list with a dedicated target goal.
+        </p>
+<!-- Embedded media attachment representation in Distraction-Free view -->
+<div class="my-6 p-4 rounded-xl bg-white border border-gray-200/80 shadow-sm flex items-center justify-between hover:border-blue-300 transition-colors group cursor-pointer" data-purpose="attachment-embed-card">
+<div class="flex items-center space-x-3.5">
+<div class="w-10 h-10 rounded-lg bg-blue-50 text-ulysses-blue flex items-center justify-center border border-blue-100">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg>
+</div>
+<div>
+<div class="font-medium text-sm text-gray-900 font-mono">ulysses-library-diagram.png</div>
+<div class="text-xs text-gray-500">PNG • 842 KB • Inline Header • <span class="text-emerald-600 font-medium">Ready for export</span></div>
+</div>
+</div>
+<span class="text-xs text-gray-400 group-hover:text-ulysses-blue transition-colors flex items-center gap-1">
+<span>View Attachment</span>
+<span>›</span>
+</span>
+</div>
+<!-- Paragraph 4 -->
+<p class="focus-dimmed transition-all duration-200">
+          Ulysses sheets behave unlike traditional disconnected documents: sheets within a single group can be freely rearranged, glued together, or filtered via Smart Groups based on tag combinations like <span class="md-tag font-mono text-sm">#video</span> and <span class="md-tag font-mono text-sm">#setup</span>.
+        </p>
+<!-- Heading 2 with Markdown XL tag -->
+<div class="group flex items-start gap-2 -ml-8 sm:-ml-9 pt-4">
+<span class="md-tag text-2xl font-light select-none w-7 text-right mt-0.5 opacity-70 group-hover:opacity-100">##</span>
+<h2 class="text-2xl font-bold text-gray-900 tracking-tight leading-snug">
+            2. The Power of Target Word Goals &amp; Daily Pacing
+          </h2>
+</div>
+<!-- Paragraph 5 -->
+<p class="focus-dimmed transition-all duration-200">
+          Setting a 1,000-word goal for this piece keeps the prose sharp. Notice the progress indicator in the bottom status bar and inspector: rather than an intimidating counter, Ulysses provides a gentle circular gauge that gradually shifts from soft blue to a solid checkmark when you cross your target finish line.
+        </p>
+</div>
+</article>
+</main>
+<!-- END: MainFocusWritingSanctuary -->
+<!-- BEGIN: BottomFloatingHUD -->
+<!-- Minimalist HUD status bar inspired by Ulysses Desktop Focus Mode -->
+<footer class="fixed bottom-4 inset-x-0 z-40 flex justify-center items-center px-4 pointer-events-none" data-purpose="focus-mode-hud">
+<div class="pointer-events-auto flex items-center gap-3 sm:gap-4 px-4 py-2 bg-white/90 backdrop-blur-md rounded-full border border-black/5 shadow-floating-pill text-xs text-gray-600 transition-all hover:bg-white hover:shadow-floating-bar">
+<!-- Word & Character Counts (from snapshot: 412 words · 2,618 characters · 18 paragraphs) -->
+<div class="flex items-center space-x-1.5 font-sans font-medium text-gray-800">
+<span class="text-gray-950 font-semibold" id="hud-word-count">412</span>
+<span class="text-gray-400">words</span>
+<span class="text-gray-300">•</span>
+<span class="text-gray-700">2,618</span>
+<span class="text-gray-400 hidden sm:inline">chars</span>
+<span class="text-gray-300 hidden sm:inline">•</span>
+<span class="text-gray-700 hidden sm:inline">18</span>
+<span class="text-gray-400 hidden sm:inline">paragraphs</span>
+</div>
+<div class="h-3.5 w-px bg-gray-200"></div>
+<!-- Goal progress badge with completion ring -->
+<div class="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium text-[11px]" title="Target: 1,000 words (41% reached for today's session)">
+<span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+<span>41% of daily goal</span>
+</div>
+<div class="h-3.5 w-px bg-gray-200"></div>
+<!-- Typewriter Scrolling & Focus Mode Switchers -->
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 hover:bg-gray-100 rounded text-gray-600 flex items-center gap-1 font-medium transition text-[11px]" id="toggle-focus-mode" title="Toggle Focus Mode (Off / Line / Paragraph)">
+<svg class="w-3.5 h-3.5 text-ulysses-blue" fill="currentColor" viewbox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"></path><path clip-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" fill-rule="evenodd"></path></svg>
+<span class="hidden md:inline">Focus:</span> Paragraph
+        </button>
+<button aria-label="Typewriter Scrolling" class="p-1 hover:bg-gray-100 rounded text-gray-600 transition" id="toggle-typewriter" title="Typewriter Scrolling (Fixed Center Line)">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M19 14l-7 7m0 0l-7-7m7 7V3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
+</button>
+</div>
+<!-- Full Screen Hint Pill -->
+<div class="hidden lg:flex items-center pl-2 text-[10px] text-gray-400 font-mono border-l border-gray-100">
+<span>Press <kbd class="px-1.5 py-0.5 bg-gray-100 rounded text-gray-600 border border-gray-200">Esc</kbd> or <kbd class="px-1.5 py-0.5 bg-gray-100 rounded text-gray-600 border border-gray-200">⌘4</kbd></span>
+</div>
+</div>
+</footer>
+<!-- END: BottomFloatingHUD -->
+<!-- BEGIN: InteractiveToastOrSidePanelDrawer -->
+<!-- Slide-out Drawer for Inspector (retained for quick inspection without breaking focus immersion) -->
+<aside class="fixed right-0 top-0 bottom-0 w-80 bg-white/95 backdrop-blur-xl border-l border-gray-200 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out p-5 flex flex-col justify-between" data-purpose="inspector-flyout" id="inspector-drawer">
+<div>
+<!-- Drawer Header -->
+<div class="flex items-center justify-between pb-4 border-b border-gray-100">
+<div class="flex items-center space-x-2">
+<span class="font-semibold text-sm text-gray-800">Inspector</span>
+<span class="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-medium">Sheet 6</span>
+</div>
+<button class="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg" id="close-inspector-btn">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
+</button>
+</div>
+<!-- Keywords / Tags -->
+<div class="mt-5">
+<div class="flex items-center justify-between text-xs text-gray-500 font-medium mb-2 uppercase tracking-wider">
+<span>Keywords</span>
+<button class="text-ulysses-blue hover:underline font-normal">+ Add</button>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs flex items-center gap-1 font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Published <span>×</span>
+</span>
+<span class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs flex items-center gap-1 font-mono">
+            Ulysses <span>×</span>
+</span>
+<span class="px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-full text-xs flex items-center gap-1 font-mono">
+            TSS Blog <span>×</span>
+</span>
+</div>
+</div>
+<!-- Writing Target Detail -->
+<div class="mt-6 pt-5 border-t border-gray-100">
+<div class="flex items-center justify-between text-xs text-gray-500 font-medium mb-2">
+<span class="uppercase tracking-wider">Writing Goal</span>
+<span class="text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded">85% DONE</span>
+</div>
+<div class="text-sm font-semibold text-gray-800">Target: 1,000 words</div>
+<div class="w-full bg-gray-100 rounded-full h-2 mt-2 overflow-hidden">
+<div class="bg-ulysses-blue h-2 rounded-full" style="width: 85%"></div>
+</div>
+<div class="flex justify-between text-xs text-gray-400 mt-2 font-mono">
+<span>850 written</span>
+<span class="text-emerald-600">• On Pace</span>
+</div>
+</div>
+<!-- Scratchpad Notes -->
+<div class="mt-6 pt-5 border-t border-gray-100">
+<div class="text-xs text-gray-500 font-medium mb-2 uppercase tracking-wider">Notes &amp; Scratchpad</div>
+<div class="p-3 bg-amber-50/70 border border-amber-200/60 rounded-lg text-xs text-amber-900 leading-relaxed font-sans">
+<p class="font-medium text-amber-950 mb-1">• Reference points:</p>
+          Shawn recommends structuring top-level groups by context (Projects vs Archive). Make sure to emphasize how Smart Folders aggregate items seamlessly.
+        </div>
+</div>
+<!-- Mini Outline View -->
+<div class="mt-6 pt-5 border-t border-gray-100">
+<div class="text-xs text-gray-500 font-medium mb-2 uppercase tracking-wider">Outline Mini-Map</div>
+<div class="space-y-1.5 text-xs text-gray-600 font-mono">
+<div class="flex items-center gap-1 text-gray-900 font-medium truncate">
+<span class="text-blue-500 font-bold">H1</span> Shawn Blanc's Ulysses Setup
+          </div>
+<div class="flex items-center gap-1 pl-3 text-gray-600 truncate">
+<span class="text-gray-400">H2</span> 1. Structuring the Library...
+          </div>
+<div class="flex items-center gap-1 pl-3 text-gray-600 truncate">
+<span class="text-gray-400">H2</span> 2. The Power of Target Goals...
+          </div>
+</div>
+</div>
+</div>
+<!-- Inspector Drawer Footer -->
+<div class="pt-4 border-t border-gray-100 text-xs text-gray-400 flex items-center justify-between">
+<span>4 items attached</span>
+<button class="text-ulysses-blue hover:underline">Manage ›</button>
+</div>
+</aside>
+<!-- END: InteractiveToastOrSidePanelDrawer -->
+<!-- JavaScript: Focus Mode Interactivity & Key Bindings -->
+<script data-purpose="focus-mode-interactions">
+    document.addEventListener('DOMContentLoaded', () => {
+      const inspectorDrawer = document.getElementById('inspector-drawer');
+      const toggleInspectorBtn = document.getElementById('toggle-inspector');
+      const closeInspectorBtn = document.getElementById('close-inspector-btn');
+      const exitFocusBtn = document.getElementById('exit-focus-btn');
+      const toggleFocusModeBtn = document.getElementById('toggle-focus-mode');
+      const writingParagraphs = document.querySelectorAll('#writing-body p, #writing-body .focus-active');
+
+      let isInspectorOpen = false;
+      let focusModeState = 'paragraph'; // 'off', 'paragraph', 'line'
+
+      // Toggle inspector drawer
+      const toggleInspector = () => {
+        isInspectorOpen = !isInspectorOpen;
+        if (isInspectorOpen) {
+          inspectorDrawer.classList.remove('translate-x-full');
+        } else {
+          inspectorDrawer.classList.add('translate-x-full');
+        }
+      };
+
+      if (toggleInspectorBtn) toggleInspectorBtn.addEventListener('click', toggleInspector);
+      if (closeInspectorBtn) closeInspectorBtn.addEventListener('click', toggleInspector);
+
+      // Paragraph click to activate typewriter focus line
+      writingParagraphs.forEach((elem) => {
+        elem.addEventListener('click', () => {
+          if (focusModeState === 'off') return;
+
+          writingParagraphs.forEach(p => {
+            p.classList.remove('focus-active');
+            p.classList.add('focus-dimmed');
+          });
+
+          elem.classList.remove('focus-dimmed');
+          elem.classList.add('focus-active');
+        });
+      });
+
+      // Toggle Focus mode cycle (Paragraph Focus -> Off -> Paragraph Focus)
+      if (toggleFocusModeBtn) {
+        toggleFocusModeBtn.addEventListener('click', () => {
+          if (focusModeState === 'paragraph') {
+            focusModeState = 'off';
+            toggleFocusModeBtn.innerHTML = `
+              <svg class="w-3.5 h-3.5 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/></svg>
+              <span class="hidden md:inline">Focus:</span> None
+            `;
+            writingParagraphs.forEach(p => {
+              p.classList.remove('focus-dimmed');
+              p.classList.remove('focus-active');
+            });
+          } else {
+            focusModeState = 'paragraph';
+            toggleFocusModeBtn.innerHTML = `
+              <svg class="w-3.5 h-3.5 text-ulysses-blue" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
+              <span class="hidden md:inline">Focus:</span> Paragraph
+            `;
+            const secondItem = writingParagraphs[1] || writingParagraphs[0];
+            writingParagraphs.forEach(p => p.classList.add('focus-dimmed'));
+            if (secondItem) {
+              secondItem.classList.remove('focus-dimmed');
+              secondItem.classList.add('focus-active');
+            }
+          }
+        });
+      }
+
+      // Exit Focus Mode Alert / Handler
+      if (exitFocusBtn) {
+        exitFocusBtn.addEventListener('click', () => {
+          alert('Ulysses Distraction-Free mode exited. Full 3-pane library and sheets view restored.');
+        });
+      }
+
+      // Keyboard shortcuts handling (Esc to close inspector or exit, Cmd+4 for inspector)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (isInspectorOpen) {
+            toggleInspector();
+          } else {
+            // Unfocus active highlight
+            document.querySelector('.collapsible-bar')?.classList.toggle('opacity-100');
+          }
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key === '4') {
+          e.preventDefault();
+          toggleInspector();
+        }
+      });
+    });
+  </script>
+</body></html>

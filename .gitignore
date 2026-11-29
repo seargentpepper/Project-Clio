@@ -1,0 +1,20 @@
+# Dependencias y builds
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+
+# Resultados de pruebas
+test-results/
+playwright-report/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Entorno
+.env
+.env.*

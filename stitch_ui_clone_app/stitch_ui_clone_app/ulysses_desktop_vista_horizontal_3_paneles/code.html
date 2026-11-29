@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+
+<html class="h-full bg-slate-900" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Ulysses — Shawn Blanc's Ulysses Setup</title>
+<!-- Tailwind CSS v3 CDN with forms and container queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- BEGIN: Custom CSS Styling -->
+<style data-purpose="typography">
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Ulysses distinctive markdown subtle syntax styling */
+    .ulysses-tag {
+      color: #0284c7; /* Sky blue markdown tag indicator */
+      font-weight: 500;
+      user-select: none;
+    }
+
+    .ulysses-heading {
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .ulysses-italic-marker {
+      color: #94a3b8;
+    }
+
+    .ulysses-inline-code {
+      background-color: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.9em;
+      color: #334155;
+    }
+  </style>
+<style data-purpose="scrollbars">
+    /* Subtle native macOS style scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+  </style>
+<style data-purpose="desktop-frame">
+    .macos-window {
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+  </style>
+<!-- END: Custom CSS Styling -->
+</head>
+<body class="h-full flex items-center justify-center p-2 sm:p-4 md:p-6 bg-gradient-to-br from-slate-800 via-slate-900 to-zinc-900 select-none overflow-hidden text-slate-800">
+<!-- BEGIN: Main macOS Window Shell -->
+<div class="macos-window w-full h-[96vh] max-w-[1720px] bg-white rounded-xl overflow-hidden flex flex-col border border-white/20" data-purpose="macos-application-window">
+<!-- BEGIN: Unified macOS TitleBar & Toolbar -->
+<header class="h-11 bg-[#f4f5f7] border-b border-[#e1e4e8] flex items-center justify-between px-3.5 z-20 flex-shrink-0 select-none" data-purpose="macos-toolbar">
+<!-- Traffic Light Controls & Navigation Group -->
+<div class="flex items-center space-x-3 w-[260px] flex-shrink-0">
+<!-- Window Traffic Lights -->
+<div class="flex items-center space-x-2 mr-3 group">
+<button class="w-3 h-3 rounded-full bg-[#ff5f56] border border-[#e0443e] flex items-center justify-center hover:opacity-90 active:scale-95 transition-all">
+<svg class="w-1.5 h-1.5 text-[#5e0000] opacity-0 group-hover:opacity-100" fill="currentColor" viewbox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+<button class="w-3 h-3 rounded-full bg-[#ffbd2e] border border-[#dea123] flex items-center justify-center hover:opacity-90 active:scale-95 transition-all">
+<svg class="w-1.5 h-1.5 text-[#5c3e00] opacity-0 group-hover:opacity-100" fill="currentColor" viewbox="0 0 24 24"><path d="M19 13H5v-2h14v2z"></path></svg>
+</button>
+<button class="w-3 h-3 rounded-full bg-[#27c93f] border border-[#1aab29] flex items-center justify-center hover:opacity-90 active:scale-95 transition-all">
+<svg class="w-1.5 h-1.5 text-[#004d11] opacity-0 group-hover:opacity-100" fill="currentColor" viewbox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"></path></svg>
+</button>
+</div>
+<!-- Sidebar Layout Toggle -->
+<button class="p-1 rounded text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors" title="Toggle Sidebar">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<rect height="16" rx="2" width="18" x="3" y="4"></rect>
+<line x1="9" x2="9" y1="4" y2="20"></line>
+</svg>
+</button>
+<!-- New Sheet Button -->
+<button class="p-1 rounded text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors" title="New Sheet (⌘N)">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M12 4.5v15m7.5-7.5h-15" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Column Layout Switcher -->
+<button class="p-1 rounded text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors" title="Switch View">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M4 6h16M4 12h16M4 18h7"></path>
+</svg>
+</button>
+</div>
+<!-- Center Title / Breadcrumbs -->
+<div class="flex items-center text-xs font-medium text-slate-500 space-x-1.5 truncate">
+<span class="text-slate-700">iCloud</span>
+<span>›</span>
+<span class="text-slate-700 font-semibold">Blanc Media Articles</span>
+<span>›</span>
+<span class="text-slate-400">Shawn Blanc's Ulysses Setup</span>
+</div>
+<!-- Right Action Tools -->
+<div class="flex items-center space-x-1 text-slate-600 flex-shrink-0">
+<!-- Share / Export -->
+<button class="p-1.5 rounded hover:bg-slate-200/80 transition-colors" title="Export &amp; Share">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- iCloud Sync Status -->
+<button class="p-1.5 rounded text-sky-600 hover:bg-slate-200/80 transition-colors" title="Sync Status: All changes saved">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Filter / Filter View -->
+<button class="p-1.5 rounded hover:bg-slate-200/80 transition-colors" title="View Filter">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Attachments & Media -->
+<button class="p-1.5 rounded hover:bg-slate-200/80 transition-colors" title="Attachments">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<path d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.37l-9.879 9.88a1.5 1.5 0 01-2.122-2.122l8.82-8.82" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Goals / Statistics -->
+<button class="p-1.5 rounded hover:bg-slate-200/80 transition-colors" title="Target Goals &amp; Statistics">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="9"></circle>
+<path d="M12 6v6l4 2" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Typography / Format Panel -->
+<button class="p-1.5 rounded bg-slate-200 text-slate-800 font-semibold text-xs px-2 flex items-center space-x-1" title="Markdown &amp; Style Inspector">
+<span class="font-serif italic font-bold">A</span>
+</button>
+</div>
+</header>
+<!-- END: Unified macOS TitleBar & Toolbar -->
+<!-- BEGIN: 3-Column Ulysses Workspace -->
+<div class="flex flex-1 h-[calc(100%-2.75rem)] overflow-hidden" data-purpose="three-column-layout">
+<!-- ========================================== -->
+<!-- COLUMN 1: LIBRARY SIDEBAR (~260px)       -->
+<!-- ========================================== -->
+<!-- BEGIN: Column 1 Library -->
+<aside class="w-64 bg-[#f6f6f7] border-r border-[#e5e7eb] flex flex-col justify-between flex-shrink-0 select-none" data-purpose="library-sidebar">
+<div class="overflow-y-auto flex-1 p-2.5 space-y-4 text-[13px]">
+<!-- Library Quick Search -->
+<div class="relative px-1 pt-1">
+<svg class="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<input class="w-full bg-slate-200/70 border-none rounded-md py-1 pl-7 pr-2 text-xs focus:ring-1 focus:ring-sky-500 placeholder-slate-400 font-normal" placeholder="Search Library" type="text"/>
+</div>
+<!-- Section: SMART GROUPS -->
+<div>
+<h3 class="px-2 text-[11px] font-semibold text-slate-400 tracking-wider uppercase">Library</h3>
+<ul class="mt-1 space-y-0.5">
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>All</span>
+</span>
+<span class="text-xs text-slate-400 font-medium">142</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+<span>Last 7 Days</span>
+</span>
+<span class="text-xs text-slate-400 font-medium">18</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-amber-500" fill="currentColor" viewbox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>
+<span>Favorites</span>
+</span>
+<span class="text-xs text-slate-400 font-medium">6</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>Trash</span>
+</span>
+</a>
+</li>
+</ul>
+</div>
+<!-- Section: PROJECTS -->
+<div>
+<div class="flex items-center justify-between px-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+<span>Projects</span>
+<button class="hover:text-slate-600 text-xs">+</button>
+</div>
+<div class="mt-1 px-1">
+<button class="w-full text-center py-1.5 px-2 bg-white hover:bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-700 shadow-sm transition-all mb-1.5">
+                + New Project
+              </button>
+</div>
+<ul class="space-y-0.5">
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+<span class="truncate">Digital Planner Walkthrough</span>
+</span>
+<span class="text-xs text-slate-400">🔒</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><rect height="16" rx="2" width="18" x="3" y="4"></rect><path d="M7 8h10M7 12h8"></path></svg>
+<span class="truncate">Learn Ulysses Course</span>
+</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8m-4-4h8"></path></svg>
+<span class="truncate">Q3 Writing Goals</span>
+</span>
+</a>
+</li>
+</ul>
+</div>
+<!-- Section: ICLOUD -->
+<div>
+<div class="flex items-center justify-between px-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+<span>iCloud</span>
+<button class="hover:text-slate-600 text-xs">•••</button>
+</div>
+<ul class="mt-1 space-y-0.5">
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>Inbox</span>
+</span>
+<span class="text-xs text-slate-400">12</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>Interview</span>
+</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>La Isla</span>
+</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>Wild Domination Blog</span>
+</span>
+</a>
+</li>
+<!-- Active Highlighted Group: Blanc Media Articles -->
+<li>
+<a class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[#0066cc] text-white font-medium shadow-sm transition-all" href="#">
+<span class="flex items-center space-x-2 truncate">
+<svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span class="truncate">Blanc Media Articles</span>
+</span>
+<span class="text-xs bg-white/20 text-white px-1.5 py-0.2 rounded-full">6</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<span class="text-rose-500 font-semibold text-xs">☘️</span>
+<span>Pastor's Kid</span>
+</span>
+<span class="text-xs text-slate-400">›</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<span class="text-sky-500 text-xs">🚲</span>
+<span>Active</span>
+</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>General Archive</span>
+</span>
+<span class="text-xs text-slate-400">›</span>
+</a>
+</li>
+<li>
+<a class="flex items-center justify-between px-2 py-1 rounded-md text-slate-700 hover:bg-slate-200/60 transition-colors" href="#">
+<span class="flex items-center space-x-2">
+<span class="text-purple-500 text-xs">👥</span>
+<span>Dwayne and Jennifer</span>
+</span>
+</a>
+</li>
+</ul>
+</div>
+</div>
+<!-- Sidebar Footer Action -->
+<div class="p-2 border-t border-[#e2e4e8] bg-[#f0f1f3] flex items-center justify-between text-xs text-slate-500">
+<button class="flex items-center space-x-1 hover:text-slate-800 transition-colors" title="New Group">
+<span class="text-base font-medium leading-none">+</span>
+<span>New Group</span>
+</button>
+<span class="text-[11px] text-slate-400">Ulysses v34.2</span>
+</div>
+</aside>
+<!-- END: Column 1 Library -->
+<!-- ========================================== -->
+<!-- COLUMN 2: SHEET LIST (~320px)            -->
+<!-- ========================================== -->
+<!-- BEGIN: Column 2 Sheet List -->
+<section class="w-80 bg-white border-r border-[#e5e7eb] flex flex-col justify-between flex-shrink-0 select-none" data-purpose="sheet-list">
+<!-- Sheet List Header -->
+<div class="p-3 border-b border-slate-100 flex-shrink-0">
+<div class="flex items-center justify-between mb-1.5">
+<h2 class="text-lg font-bold text-slate-800 tracking-tight">Blanc Media Articles</h2>
+<div class="flex items-center space-x-1 text-slate-400">
+<button class="p-1 hover:text-slate-600 rounded" title="Sort sheets">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</button>
+<button class="p-1 hover:text-slate-600 rounded" title="Sheet actions">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle></svg>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between text-[11px] text-slate-400">
+<span>6 sheets</span>
+<span class="hover:text-slate-600 cursor-pointer">Modified Date · Descending</span>
+</div>
+</div>
+<!-- Sheet Cards Scrollable Area -->
+<div class="flex-1 overflow-y-auto p-2 space-y-2">
+<!-- Card 1: ACTIVE / SELECTED SHEET (Dark Theme Card as seen in iPad/Mac screenshot) -->
+<article class="bg-[#24262b] text-white rounded-lg p-3 cursor-pointer shadow-md border border-slate-700/60 relative" data-purpose="active-sheet-card">
+<div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+<span>Created: Wednesday 4:17 PM</span>
+<span class="w-2 h-2 rounded-full bg-emerald-400" title="Published"></span>
+</div>
+<h3 class="font-semibold text-sm text-white leading-tight mb-1.5 line-clamp-1">
+              Shawn Blanc's Ulysses Setup
+            </h3>
+<p class="text-xs text-slate-300 leading-relaxed line-clamp-2 mb-2 font-normal">
+              VIDEO This video is from our Learn Ulysses course, which is on sale for 50% off right now...
+            </p>
+<!-- Sheet Metadata Tags -->
+<div class="flex items-center space-x-1.5 flex-wrap gap-y-1">
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-900/90 text-emerald-200 border border-emerald-700/50">Published</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-950 text-sky-300 border border-sky-800/60">Ulysses</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-950 text-indigo-300 border border-indigo-800/60">TSS Blog</span>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-lg p-3 cursor-pointer transition-all">
+<div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+<span>Created: 7/10/24, 3:31 AM</span>
+<span class="text-slate-400 font-mono-code text-[10px]">480 w</span>
+</div>
+<h3 class="font-semibold text-sm text-slate-800 leading-tight mb-1 line-clamp-1">
+              How Ulysses Can Help You Achieve Your Writing Goals
+            </h3>
+<p class="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-2">
+              Ulysses, one of our favorite apps, has several powerful tools designed specifically to help you build a consistent daily habit...
+            </p>
+<div class="flex items-center space-x-1.5">
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200">📎 Ulysses</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600">Habits</span>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-lg p-3 cursor-pointer transition-all">
+<div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+<span>Created: 6/14/24, 2:58 PM</span>
+<span class="text-slate-400 font-mono-code text-[10px]">820 w</span>
+</div>
+<h3 class="font-semibold text-sm text-slate-800 leading-tight mb-1 line-clamp-1">
+              Notion Home Gets Another Round of Updates
+            </h3>
+<p class="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-2">
+              The most notable update to Notion in the latest release is a refreshed Home widget layout and persistent sidebar toggles...
+            </p>
+<div class="flex items-center space-x-1.5">
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">Draft</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600">Notion</span>
+</div>
+</article>
+<!-- Card 4 -->
+<article class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-lg p-3 cursor-pointer transition-all">
+<div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+<span>Created: 5/24/24, 1:33 PM</span>
+<span class="text-slate-400 font-mono-code text-[10px]">1,240 w</span>
+</div>
+<h3 class="font-semibold text-sm text-slate-800 leading-tight mb-1 line-clamp-1">
+              Chloe's Digital + Analog Setup
+            </h3>
+<p class="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-2">
+              Productivity systems are, and should be, unique to each person's preference. I am not a fan of the "just try this one thing and it will solve everything" mentality...
+            </p>
+<div class="flex items-center space-x-1.5">
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Published</span>
+</div>
+</article>
+<!-- Card 5 -->
+<article class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-lg p-3 cursor-pointer transition-all">
+<div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+<span>Created: 5/22/24, 3:47 PM</span>
+<span class="text-slate-400 font-mono-code text-[10px]">610 w</span>
+</div>
+<h3 class="font-semibold text-sm text-slate-800 leading-tight mb-1 line-clamp-1">
+              How to Add Custom Icons and Cover Images to Notion Updated
+            </h3>
+<p class="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-2">
+              One of the main things that attracted me to Notion was how visual it is. A workspace or dashboard can look sleek and tailored...
+            </p>
+</article>
+</div>
+<!-- Sheet List Bottom Status -->
+<div class="p-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400 bg-slate-50/50">
+<div class="flex items-center space-x-1.5">
+<svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<input class="bg-transparent border-none p-0 text-xs text-slate-600 placeholder-slate-400 focus:ring-0" placeholder="Search sheets..." type="text"/>
+</div>
+<span class="text-[11px] font-mono">⌘F</span>
+</div>
+</section>
+<!-- END: Column 2 Sheet List -->
+<!-- ========================================== -->
+<!-- COLUMN 3: MARKDOWN EDITOR (MAIN CANVAS)   -->
+<!-- ========================================== -->
+<!-- BEGIN: Column 3 Markdown Editor -->
+<main class="flex-1 bg-white flex flex-col justify-between overflow-hidden relative" data-purpose="markdown-editor">
+<!-- Editor Header Navigation Bar -->
+<div class="h-10 border-b border-slate-100 px-8 flex items-center justify-between text-xs text-slate-400 flex-shrink-0">
+<!-- Left side editor breadcrumbs or focus mode toggle -->
+<div class="flex items-center space-x-3">
+<span class="text-slate-500 font-medium">Ulysses Markdown XL</span>
+<span class="text-slate-300">•</span>
+<span class="text-slate-400">Word Goal: 850 / 1,000 words</span>
+</div>
+<!-- Right side editor utility badges -->
+<div class="flex items-center space-x-4">
+<span class="flex items-center space-x-1 text-slate-500">
+<svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+<span>2 min read</span>
+</span>
+<button class="hover:text-slate-700 transition-colors" title="Toggle Outline">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"></path></svg>
+</button>
+<button class="hover:text-slate-700 transition-colors" title="Focus Mode">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewbox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"></path></svg>
+</button>
+</div>
+</div>
+<!-- Markdown Document Canvas -->
+<div class="flex-1 overflow-y-auto px-6 sm:px-12 md:px-20 lg:px-28 py-10 selection:bg-sky-100">
+<div class="max-w-[760px] mx-auto">
+<!-- Document H1 Heading with Ulysses Syntax Highlight (# marker in blue) -->
+<div class="mb-4">
+<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 flex items-baseline">
+<span class="ulysses-tag font-semibold select-none mr-2">#</span>
+<span>Shawn Blanc’s Ulysses Setup</span>
+</h1>
+</div>
+<!-- Video Tag Callout / Badge -->
+<div class="my-3">
+<span class="inline-block font-mono-code text-[11px] font-semibold text-slate-500 tracking-wider bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                VIDEO
+              </span>
+</div>
+<!-- Blockquote / Italicized course subtitle matching image -->
+<div class="my-6 pl-4 border-l-2 border-sky-400 bg-sky-50/40 py-2.5 pr-3 rounded-r-md">
+<p class="text-[15px] text-slate-700 italic leading-relaxed">
+<span class="ulysses-italic-marker not-italic text-sky-400 font-mono text-sm">_</span>This video is from our Learn Ulysses course, which is on sale for 50% off right now.<span class="ulysses-italic-marker not-italic text-sky-400 font-mono text-sm">_</span>
+</p>
+</div>
+<!-- Main Markdown Body Content -->
+<div class="space-y-6 text-[16px] leading-[1.75] text-slate-800 font-normal">
+<p>
+                I've been using <span class="ulysses-inline-code">Ulysses</span> as pretty much my <span class="ulysses-inline-code">one and only</span> writing app since about 2017. In some of the other videos in the <span class="text-sky-600 underline underline-offset-2 font-medium cursor-pointer">Learn Ulysses</span> course, I show you how <span class="ulysses-inline-code">Ulysses</span> compares to other apps and why I think it's the absolute best for notes, drafts, long-form articles, and things like that.
+              </p>
+<p>
+                In this video, I want to take you through a complete walkthrough of my Ulysses setup and my whole workflow. I'll show you what's in the sidebar, how I organize everything, and how I track my writing goals with targets and word counts that keep me accountable every day.
+              </p>
+<!-- Secondary Section Heading: ## Section 1 -->
+<div class="pt-6 pb-2">
+<h2 class="text-xl font-bold text-slate-900 flex items-baseline">
+<span class="ulysses-tag font-semibold select-none mr-2">##</span>
+<span>1. Structuring the Library: The Group Hierarchy</span>
+</h2>
+</div>
+<!-- Markdown Quote Container with Ulysses aesthetic -->
+<div class="p-4 rounded-lg bg-slate-50 border border-slate-200/80 my-4">
+<p class="text-[15px] text-slate-700 italic">
+<span class="text-sky-500 font-bold mr-1.5 font-mono select-none">&gt;</span>
+                  "A vast sheet of paper on which straight Lines, Triangles, Squares, Pentagons, Hexagons, and other figures, instead of remaining fixed in their places, move freely about, on or in the surface..."
+                </p>
+</div>
+<p>
+                I want to be able to help you as well, give you some ideas for how to set up the app that will help bring you into that same freedom and flow. Having all my stuff centralized in Ulysses means the more I use it, the more valuable it becomes. Since I use it for all of my writing, it's like my second brain or operating system. It all just lives here.
+              </p>
+<p>
+                The more articles that I write here, the more book notes that I have, all of that stuff is instantly searchable and centralized within Ulysses. It makes it substantially easier for me to write consistently without friction or context switching.
+              </p>
+<!-- Markdown List Preview -->
+<div class="py-2">
+<ul class="space-y-2 text-[15px] text-slate-700">
+<li class="flex items-start">
+<span class="text-sky-600 font-mono font-medium mr-2 select-none">-</span>
+<span><strong>Projects Group:</strong> For locked books, client contracts, and guided video courses.</span>
+</li>
+<li class="flex items-start">
+<span class="text-sky-600 font-mono font-medium mr-2 select-none">-</span>
+<span><strong>iCloud Library:</strong> Active daily notes, blog drafts, and syndicated media reviews.</span>
+</li>
+<li class="flex items-start">
+<span class="text-sky-600 font-mono font-medium mr-2 select-none">-</span>
+<span><strong>Smart Folders:</strong> Automatic aggregation of items modified in the last 7 days.</span>
+</li>
+</ul>
+</div>
+<!-- Textarea Caret Simulation -->
+<div class="flex items-center space-x-1 pt-2">
+<span class="text-slate-400">Place a penny on the middle of one of your tables in Space; and leaning over it, look down upon it. It will appear a circle</span>
+<span class="inline-block w-0.5 h-5 bg-sky-500 animate-pulse ml-0.5"></span>
+</div>
+</div>
+</div>
+</div>
+<!-- Editor Floating / Bottom Status Bar -->
+<div class="h-9 border-t border-slate-100 px-6 flex items-center justify-between text-xs text-slate-500 bg-white/95 backdrop-blur flex-shrink-0 select-none">
+<div class="flex items-center space-x-4">
+<span class="font-mono text-slate-600">412 words</span>
+<span class="text-slate-300">|</span>
+<span class="font-mono text-slate-600">2,618 characters</span>
+<span class="text-slate-300">|</span>
+<span class="font-mono text-slate-600">18 paragraphs</span>
+</div>
+<!-- Target Progress Indicator -->
+<div class="flex items-center space-x-2">
+<span class="text-[11px] text-slate-400">Daily Target (41%)</span>
+<div class="w-24 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+<div class="bg-sky-500 h-1.5 rounded-full" style="width: 41%"></div>
+</div>
+<span class="text-slate-400 font-mono text-[11px]">412/1000</span>
+</div>
+</div>
+</main>
+<!-- END: Column 3 Markdown Editor -->
+</div>
+<!-- END: 3-Column Ulysses Workspace -->
+</div>
+<!-- END: Main macOS Window Shell -->
+<!-- BEGIN: Interactive Behavior Script -->
+<script data-purpose="sheet-interaction">
+    document.addEventListener('DOMContentLoaded', () => {
+      // Allow clicking between sheet items to demonstrate active state
+      const sheetCards = document.querySelectorAll('[data-purpose="sheet-list"] article');
+      
+      sheetCards.forEach(card => {
+        card.addEventListener('click', () => {
+          sheetCards.forEach(c => {
+            c.classList.remove('bg-[#24262b]', 'text-white', 'shadow-md', 'border-slate-700/60');
+            c.classList.add('bg-white', 'text-slate-800');
+            
+            // Adjust snippet colors for inactive cards
+            const snippet = c.querySelector('p');
+            if (snippet) {
+              snippet.classList.remove('text-slate-300');
+              snippet.classList.add('text-slate-500');
+            }
+            const heading = c.querySelector('h3');
+            if (heading) {
+              heading.classList.remove('text-white');
+              heading.classList.add('text-slate-800');
+            }
+          });
+
+          // Apply active card styling
+          card.classList.remove('bg-white', 'text-slate-800');
+          card.classList.add('bg-[#24262b]', 'text-white', 'shadow-md', 'border-slate-700/60');
+          
+          const activeSnippet = card.querySelector('p');
+          if (activeSnippet) {
+            activeSnippet.classList.remove('text-slate-500');
+            activeSnippet.classList.add('text-slate-300');
+          }
+          const activeHeading = card.querySelector('h3');
+          if (activeHeading) {
+            activeHeading.classList.remove('text-slate-800');
+            activeHeading.classList.add('text-white');
+          }
+        });
+      });
+    });
+  </script>
+<!-- END: Interactive Behavior Script -->
+</body></html>

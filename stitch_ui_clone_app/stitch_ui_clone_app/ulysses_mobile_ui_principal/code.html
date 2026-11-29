@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+
+<html class="h-full bg-slate-50 antialiased" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<title>Ulysses Writer - Mobile iOS</title>
+<!-- Tailwind CSS v3 with Plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration -->
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Helvetica', 'Arial', 'sans-serif'],
+            mono: ['"SF Mono"', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+          },
+          colors: {
+            ios: {
+              blue: '#007AFF',
+              gray: '#8E8E93',
+              lightBg: '#F2F2F7',
+              sheetBg: '#FFFFFF',
+              darkCard: '#1C1C1E',
+              border: '#E5E5EA',
+              separator: '#D1D1D6',
+            }
+          },
+          boxShadow: {
+            'ios-sm': '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
+            'ios-float': '0 8px 24px -4px rgba(0,0,0,0.18)',
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Styles -->
+<style data-purpose="ios-tweaks">
+    /* Native iOS touch and tap refinements */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea {
+      user-select: text;
+    }
+    /* Hide scrollbars for slick mobile horizontal scrolling */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* iOS home bar and notch spacing support */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 24px);
+    }
+    .pt-safe {
+      padding-top: env(safe-area-inset-top, 20px);
+    }
+  </style>
+<!-- END: Styles -->
+</head>
+<body class="h-full flex justify-center bg-zinc-900 overflow-hidden font-sans">
+<!-- Mobile Device Simulation Frame -->
+<div class="relative w-full max-w-md h-full bg-[#F2F2F7] flex flex-col shadow-2xl overflow-hidden text-neutral-800">
+<!-- BEGIN: iOSStatusBar -->
+<header class="pt-safe w-full bg-[#F2F2F7]/90 backdrop-blur-md z-40 border-b border-black/[0.04]" data-purpose="ios-top-bar">
+<!-- Status bar metrics -->
+<div class="h-6 px-6 flex items-center justify-between text-xs font-semibold text-neutral-900 tracking-tight">
+<span>9:41</span>
+<div class="flex items-center space-x-1.5 text-neutral-800">
+<!-- Cellular Signal -->
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 18.23C2.89 16.51 2 14.36 2 12c0-5.52 4.48-10 10-10s10 4.48 10 10c0 2.36-.89 4.51-2.35 6.23l-.62-.62C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+<!-- Wifi -->
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 3.5c3.55 0 6.78 1.41 9.15 3.69L12 19.38 2.85 11.19C5.22 8.91 8.45 7.5 12 7.5z"></path></svg>
+<!-- Battery -->
+<div class="w-5 h-2.5 border border-neutral-900 rounded-sm p-0.5 flex items-center">
+<div class="bg-neutral-900 h-full w-full rounded-[1px]"></div>
+</div>
+</div>
+</div>
+<!-- Navigation Header Inspired by Ulysses iPad / iOS top bar -->
+<div class="px-4 py-2.5 flex items-center justify-between">
+<!-- Sidebar / Library Toggle -->
+<button class="p-1.5 -ml-1.5 rounded-lg active:bg-neutral-200/60 text-[#007AFF] transition-colors flex items-center gap-1" id="btn-sidebar-toggle">
+<svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<rect height="16" rx="2" stroke-width="1.8" width="18" x="3" y="4"></rect>
+<line stroke-width="1.8" x1="9" x2="9" y1="4" y2="20"></line>
+</svg>
+<span class="text-sm font-normal text-[#007AFF] hidden sm:inline">Library</span>
+</button>
+<!-- Current Group & Sync Info -->
+<div class="flex flex-col items-center justify-center max-w-[55%]">
+<h1 class="text-base font-semibold tracking-tight text-neutral-900 truncate">Blanc Media Articles</h1>
+<span class="text-[10px] text-neutral-500 font-medium tracking-wide flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+            6 sheets · iCloud synced
+          </span>
+</div>
+<!-- Action Items (New / More) -->
+<div class="flex items-center space-x-1">
+<button class="p-1.5 rounded-full text-[#007AFF] active:bg-neutral-200/60 transition-colors">
+<svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4.5v15m7.5-7.5h-15" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<button class="p-1.5 rounded-full text-[#007AFF] active:bg-neutral-200/60 transition-colors">
+<svg class="w-5 h-5 fill-current" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="1.75"></circle>
+<circle cx="6" cy="12" r="1.75"></circle>
+<circle cx="18" cy="12" r="1.75"></circle>
+</svg>
+</button>
+</div>
+</div>
+<!-- Search Input Container -->
+<div class="px-4 pb-2.5">
+<div class="relative flex items-center bg-[#E3E3E8] rounded-xl px-3 py-1.5">
+<svg class="w-4 h-4 text-neutral-400 mr-2 shrink-0 stroke-[2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="7"></circle>
+<path d="m20 20-3-3" stroke-linecap="round"></path>
+</svg>
+<input class="w-full bg-transparent text-sm placeholder-neutral-500 text-neutral-900 focus:outline-none border-none p-0 focus:ring-0" placeholder="Search sheets, tags, or text..." type="text"/>
+</div>
+</div>
+<!-- Filter Badges / Quick Tag Selectors -->
+<div class="flex items-center space-x-2 px-4 pb-2.5 overflow-x-auto no-scrollbar">
+<button class="px-3 py-1 text-xs font-semibold rounded-full bg-neutral-900 text-white shadow-sm shrink-0">All Sheets</button>
+<button class="px-3 py-1 text-xs font-medium rounded-full bg-white text-neutral-600 border border-neutral-200/80 active:bg-neutral-100 shrink-0 flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Published
+        </button>
+<button class="px-3 py-1 text-xs font-medium rounded-full bg-white text-neutral-600 border border-neutral-200/80 active:bg-neutral-100 shrink-0 flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-blue-500"></span> Ulysses
+        </button>
+<button class="px-3 py-1 text-xs font-medium rounded-full bg-white text-neutral-600 border border-neutral-200/80 active:bg-neutral-100 shrink-0 flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-indigo-500"></span> TSS Blog
+        </button>
+<button class="px-3 py-1 text-xs font-medium rounded-full bg-white text-neutral-600 border border-neutral-200/80 active:bg-neutral-100 shrink-0">Favorites</button>
+</div>
+</header>
+<!-- END: iOSStatusBar -->
+<!-- BEGIN: MainContent (Sheets List & Editor Tabs) -->
+<main class="flex-1 overflow-y-auto px-4 py-3 space-y-3 relative no-scrollbar" data-purpose="sheets-list">
+<!-- Section Tag / Sort State Indicator -->
+<div class="flex items-center justify-between text-[11px] font-semibold text-neutral-400 tracking-wider uppercase px-1">
+<span>Modified Date · Descending</span>
+<span>6 Entries</span>
+</div>
+<!-- Active Sheet Card (Dark mode style as seen in reference image) -->
+<article class="bg-[#1C1C1E] text-white rounded-2xl p-4 shadow-ios-sm relative border border-white/5 active:scale-[0.99] transition-transform duration-100 cursor-pointer" data-purpose="selected-sheet-card">
+<!-- Pin or Status accent -->
+<div class="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 font-medium">
+<span class="tracking-wide">Created: Wednesday 4:17 PM</span>
+<span class="flex items-center gap-1 text-neutral-300">
+<svg class="w-3.5 h-3.5 text-blue-400 fill-current" viewbox="0 0 24 24"><path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z"></path></svg>
+            Selected
+          </span>
+</div>
+<h2 class="text-base font-bold text-neutral-50 leading-snug tracking-tight mb-1">
+          Shawn Blanc's Ulysses Setup
+        </h2>
+<p class="text-xs text-neutral-300 line-clamp-2 leading-relaxed mb-3">
+<span class="text-neutral-400 font-semibold uppercase text-[10px] tracking-wider mr-1">VIDEO</span> 
+          This video is from our Learn Ulysses course, which is on sale for 50% off right now...
+        </p>
+<!-- Tags / Badges in Ulysses style -->
+<div class="flex flex-wrap items-center gap-1.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950 text-emerald-300 border border-emerald-800/50">
+            Published
+          </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-sky-950 text-sky-300 border border-sky-800/50">
+            Ulysses
+          </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-indigo-950 text-indigo-300 border border-indigo-800/50">
+            TSS Blog
+          </span>
+</div>
+</article>
+<!-- Standard Light Sheet Item 2 -->
+<article class="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200/70 active:bg-neutral-50 transition-colors cursor-pointer" data-purpose="sheet-card">
+<div class="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 font-medium">
+<span>Created: 7/10/24, 3:31 AM</span>
+<span class="text-neutral-400 text-xs">480 words</span>
+</div>
+<h2 class="text-sm font-bold text-neutral-900 leading-snug mb-1">
+          How Ulysses Can Help You Achieve Your Writing Goals
+        </h2>
+<p class="text-xs text-neutral-600 line-clamp-2 leading-relaxed mb-3">
+          Ulysses, one of our favorite apps, has several built-in tracking features to measure daily word count and deadlines effortlessly.
+        </p>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
+<svg class="w-2.5 h-2.5 mr-1 stroke-[2]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.37l-9.08 9.08a1.5 1.5 0 0 1-2.122-2.122l8.03-8.03" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              Ulysses
+            </span>
+</div>
+<!-- Progress indicator icon -->
+<div class="w-3.5 h-3.5 rounded-full border-2 border-neutral-300 border-t-neutral-800"></div>
+</div>
+</article>
+<!-- Standard Light Sheet Item 3 -->
+<article class="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200/70 active:bg-neutral-50 transition-colors cursor-pointer" data-purpose="sheet-card">
+<div class="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 font-medium">
+<span>Created: 6/14/24, 2:58 PM</span>
+<span class="text-neutral-400 text-xs">820 words</span>
+</div>
+<h2 class="text-sm font-bold text-neutral-900 leading-snug mb-1">
+          Notion Home Gets Another Round of Updates
+        </h2>
+<p class="text-xs text-neutral-600 line-clamp-2 leading-relaxed mb-2.5">
+          The most notable update to [Notion] [in the latest release] provides customizable widgets and dynamic rollups for teams.
+        </p>
+<div class="flex items-center justify-between text-neutral-400">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-600">
+            Draft
+          </span>
+<svg class="w-3.5 h-3.5 text-neutral-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="14 14" stroke-width="2"></circle></svg>
+</div>
+</article>
+<!-- Standard Light Sheet Item 4 -->
+<article class="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200/70 active:bg-neutral-50 transition-colors cursor-pointer" data-purpose="sheet-card">
+<div class="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 font-medium">
+<span>Created: 5/24/24, 1:33 PM</span>
+<span class="text-neutral-400 text-xs">1,240 words</span>
+</div>
+<h2 class="text-sm font-bold text-neutral-900 leading-snug mb-1">
+          Chloe's Digital + Analog Setup
+        </h2>
+<p class="text-xs text-neutral-600 line-clamp-2 leading-relaxed mb-3">
+          Productivity systems are, and should be, unique to each person's preference. I am not a fan of the "just try this one thing and it will solve everything" mantra.
+        </p>
+<div class="flex items-center gap-1.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+            Workflow
+          </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-600">
+            Hardware
+          </span>
+</div>
+</article>
+<!-- Standard Light Sheet Item 5 -->
+<article class="bg-white rounded-2xl p-4 shadow-sm border border-neutral-200/70 active:bg-neutral-50 transition-colors cursor-pointer" data-purpose="sheet-card">
+<div class="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 font-medium">
+<span>Created: 5/22/24, 3:47 PM</span>
+<span class="text-neutral-400 text-xs">310 words</span>
+</div>
+<h2 class="text-sm font-bold text-neutral-900 leading-snug mb-1">
+          How to Add Custom Icons and Cover Images to Notion Updated
+        </h2>
+<p class="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
+          One of the main things that attracted me to [Notion] was how visual it is. A workspace formatted with consistent palette rules is simply better.
+        </p>
+</article>
+</main>
+<!-- END: MainContent -->
+<!-- BEGIN: QuickEditorPreviewDrawer (Minimalist Bottom Sheet Preview) -->
+<div class="bg-white border-t border-neutral-200/80 px-4 py-2.5 flex items-center justify-between shadow-lg" data-purpose="quick-editor-overlay" id="quick-preview">
+<div class="flex items-center space-x-2 truncate">
+<span class="text-xs font-mono text-[#007AFF] bg-blue-50 px-1.5 py-0.5 rounded font-semibold">MD</span>
+<span class="text-xs font-medium text-neutral-700 truncate"># Shawn Blanc's Ulysses Setup</span>
+</div>
+<button class="text-xs font-semibold text-[#007AFF] px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 transition-colors">
+        Open Editor
+      </button>
+</div>
+<!-- END: QuickEditorPreviewDrawer -->
+<!-- BEGIN: iOSBottomNavigation -->
+<footer class="pb-safe bg-[#F8F8FA]/95 backdrop-blur-md border-t border-black/10 z-40" data-purpose="mobile-tab-bar">
+<nav class="flex items-center justify-around h-12 px-2">
+<!-- Library / Folders tab -->
+<button class="flex flex-col items-center justify-center flex-1 py-1 text-neutral-400 active:text-neutral-900 transition-colors">
+<svg class="w-5 h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25A2.25 2.25 0 0 1 8.25 10.5H6A2.25 2.25 0 0 1 3.75 8.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-medium tracking-tight mt-0.5">Library</span>
+</button>
+<!-- Sheets Tab (Active) -->
+<button class="flex flex-col items-center justify-center flex-1 py-1 text-[#007AFF] transition-colors">
+<svg class="w-5 h-5 fill-current" viewbox="0 0 24 24">
+<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"></path>
+</svg>
+<span class="text-[10px] font-semibold tracking-tight mt-0.5">Sheets</span>
+</button>
+<!-- Write / New Sheet Action Button -->
+<div class="flex items-center justify-center flex-1">
+<button class="w-9 h-9 rounded-full bg-[#007AFF] text-white flex items-center justify-center shadow-md active:bg-blue-600 transition-all transform active:scale-95" title="New Sheet">
+<svg class="w-5 h-5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4.5v15m7.5-7.5h-15" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+</div>
+<!-- Markdown Editor Mode -->
+<button class="flex flex-col items-center justify-center flex-1 py-1 text-neutral-400 active:text-neutral-900 transition-colors">
+<svg class="w-5 h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-medium tracking-tight mt-0.5">Editor</span>
+</button>
+<!-- Statistics & Settings -->
+<button class="flex flex-col items-center justify-center flex-1 py-1 text-neutral-400 active:text-neutral-900 transition-colors">
+<svg class="w-5 h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-medium tracking-tight mt-0.5">Settings</span>
+</button>
+</nav>
+</footer>
+<!-- END: iOSBottomNavigation -->
+<!-- BEGIN: SidebarDrawer (Slide-in Library Drawer directly inspired by Ulysses Groups/Projects) -->
+<div class="absolute inset-0 z-50 bg-black/40 backdrop-blur-sm transition-opacity duration-200 opacity-0 pointer-events-none flex" data-purpose="library-drawer" id="sidebar-drawer">
+<div class="w-4/5 max-w-xs h-full bg-[#F2F2F7] flex flex-col shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out border-r border-neutral-300" id="sidebar-content">
+<!-- Drawer Header -->
+<div class="pt-safe px-4 py-3 bg-[#F2F2F7] border-b border-neutral-200 flex items-center justify-between">
+<div class="flex items-center space-x-2">
+<span class="text-lg font-bold text-neutral-900 tracking-tight">Library</span>
+</div>
+<button class="text-sm font-semibold text-[#007AFF] px-2 py-1" id="btn-close-sidebar">
+            Done
+          </button>
+</div>
+<!-- Groups & Folders List -->
+<div class="flex-1 overflow-y-auto p-3 space-y-4 text-sm font-medium text-neutral-700">
+<!-- Section 1: Standard Filters -->
+<div class="space-y-1">
+<a class="flex items-center px-2.5 py-1.5 rounded-lg text-neutral-800 hover:bg-neutral-200/70" href="#">
+<svg class="w-4 h-4 mr-2.5 text-neutral-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><rect height="16" rx="2" stroke-width="2" width="18" x="3" y="4"></rect><path d="M3 10h18" stroke-width="2"></path></svg>
+<span>All</span>
+</a>
+<a class="flex items-center px-2.5 py-1.5 rounded-lg text-neutral-800 hover:bg-neutral-200/70" href="#">
+<svg class="w-4 h-4 mr-2.5 text-neutral-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"></circle><path d="M12 7v5l3 3" stroke-width="2"></path></svg>
+<span>Last 7 Days</span>
+</a>
+<a class="flex items-center px-2.5 py-1.5 rounded-lg text-neutral-800 hover:bg-neutral-200/70" href="#">
+<svg class="w-4 h-4 mr-2.5 text-neutral-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6z" stroke-width="2"></path></svg>
+<span>Favorites</span>
+</a>
+<a class="flex items-center px-2.5 py-1.5 rounded-lg text-neutral-800 hover:bg-neutral-200/70" href="#">
+<svg class="w-4 h-4 mr-2.5 text-neutral-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2"></path></svg>
+<span>Trash</span>
+</a>
+</div>
+<!-- Section 2: Projects Group -->
+<div>
+<div class="flex items-center justify-between text-[11px] font-bold text-neutral-400 tracking-wider uppercase px-2 mb-1">
+<span>Projects</span>
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>
+</div>
+<div class="bg-white rounded-xl shadow-xs border border-neutral-200/60 overflow-hidden divide-y divide-neutral-100">
+<div class="px-3 py-2 flex items-center justify-center bg-neutral-50 text-neutral-600 text-xs font-semibold cursor-pointer">
+                New Project
+              </div>
+<a class="flex items-center justify-between px-3 py-2 hover:bg-neutral-50" href="#">
+<span class="flex items-center">
+<svg class="w-4 h-4 mr-2 text-neutral-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M4 4h16v16H4z" stroke-width="1.8"></path></svg>
+                  Archive
+                </span>
+<span class="text-xs text-neutral-400">12</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 hover:bg-neutral-50 bg-blue-50/50" href="#">
+<span class="flex items-center font-semibold text-[#007AFF]">
+<svg class="w-4 h-4 mr-2 text-[#007AFF]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" stroke-width="1.8"></path></svg>
+                  Digital Planner
+                </span>
+<svg class="w-3.5 h-3.5 text-neutral-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-width="2"></path></svg>
+</a>
+</div>
+</div>
+<!-- Section 3: iCloud Groups -->
+<div>
+<div class="flex items-center justify-between text-[11px] font-bold text-neutral-400 tracking-wider uppercase px-2 mb-1">
+<span>iCloud</span>
+<span class="text-[10px] text-neutral-400 font-normal">Active</span>
+</div>
+<div class="bg-white rounded-xl shadow-xs border border-neutral-200/60 overflow-hidden divide-y divide-neutral-100">
+<a class="flex items-center justify-between px-3 py-2 bg-blue-50 text-[#007AFF]" href="#">
+<span class="flex items-center font-medium">
+<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" stroke-width="2"></path></svg>
+                  Blanc Media Articles
+                </span>
+<span class="text-xs bg-blue-100 text-[#007AFF] px-1.5 py-0.2 rounded-full font-bold">6</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 hover:bg-neutral-50 text-neutral-700" href="#">
+<span class="flex items-center">
+<span class="w-2.5 h-2.5 mr-2.5 rounded-full bg-rose-500"></span>
+                  Pastor's Kid
+                </span>
+<span class="text-xs text-neutral-400">18</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 hover:bg-neutral-50 text-neutral-700" href="#">
+<span class="flex items-center">
+<span class="w-2.5 h-2.5 mr-2.5 rounded-full bg-emerald-500"></span>
+                  Active Notes
+                </span>
+<span class="text-xs text-neutral-400">4</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 hover:bg-neutral-50 text-neutral-700" href="#">
+<span class="flex items-center">
+<span class="w-2.5 h-2.5 mr-2.5 rounded-full bg-amber-500"></span>
+                  General Archive
+                </span>
+<span class="text-xs text-neutral-400">89</span>
+</a>
+</div>
+</div>
+</div>
+<!-- iCloud Sync Status Bottom Panel -->
+<div class="p-3 bg-neutral-100 border-t border-neutral-200 text-xs text-neutral-500 flex items-center justify-between">
+<span class="flex items-center gap-1.5">
+<svg class="w-3.5 h-3.5 text-neutral-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z" stroke-width="2"></path></svg>
+            Up to date
+          </span>
+<button class="text-[#007AFF] font-medium text-xs">Settings</button>
+</div>
+</div>
+</div>
+<!-- END: SidebarDrawer -->
+</div>
+<!-- BEGIN: InteractiveScripts -->
+<script data-purpose="sidebar-interactions">
+    const sidebar = document.getElementById('sidebar-drawer');
+    const sidebarContent = document.getElementById('sidebar-content');
+    const toggleBtn = document.getElementById('btn-sidebar-toggle');
+    const closeBtn = document.getElementById('btn-close-sidebar');
+
+    function openSidebar() {
+      sidebar.classList.remove('pointer-events-none', 'opacity-0');
+      sidebar.classList.add('opacity-100');
+      sidebarContent.classList.remove('-translate-x-full');
+      sidebarContent.classList.add('translate-x-0');
+    }
+
+    function closeSidebar() {
+      sidebar.classList.remove('opacity-100');
+      sidebar.classList.add('opacity-0', 'pointer-events-none');
+      sidebarContent.classList.remove('translate-x-0');
+      sidebarContent.classList.add('-translate-x-full');
+    }
+
+    toggleBtn?.addEventListener('click', openSidebar);
+    closeBtn?.addEventListener('click', closeSidebar);
+
+    // Close when tapping backdrop
+    sidebar?.addEventListener('click', (e) => {
+      if (e.target === sidebar) closeSidebar();
+    });
+  </script>
+<!-- END: InteractiveScripts -->
+</body></html>

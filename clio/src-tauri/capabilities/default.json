@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal Stage 0 capabilities for frameless window control and window-state persistence",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "window-state:default",
+    "dialog:allow-open",
+    "allow-app-bootstrap",
+    "allow-settings-update",
+    "allow-workspace-open",
+    "allow-fs-create-folder"
+  ]
+}
