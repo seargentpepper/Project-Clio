@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-filters-list"
+description = "Enables the filters_list command without any pre-configured scope."
+commands.allow = ["filters_list"]
+
+[[permission]]
+identifier = "deny-filters-list"
+description = "Denies the filters_list command without any pre-configured scope."
+commands.deny = ["filters_list"]

@@ -1,18 +1,29 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import {
+  AlignCenter,
   Check,
   Columns2,
+  Eye,
+  FolderOpen,
   Globe,
+  Layers,
   Maximize2,
   Palette,
   PanelLeft,
   PanelRight,
+  Scissors,
   Search,
+  Sparkles,
+  Terminal,
+  Type,
 } from 'lucide-react';
 import { useState } from 'react';
+import { triggerSplitAtCursor } from '../../editor/splitAction';
 import { t } from '../../i18n';
 import { useAppStore } from '../../store/appStore';
+import { useGlueStore } from '../../store/glueStore';
+import { getOrderedFilteredSheets, useWorkspaceStore } from '../../store/workspaceStore';
 
 export function CommandPalette() {
   const open = useAppStore((s) => s.commandPaletteOpen);
@@ -26,8 +37,16 @@ export function CommandPalette() {
   const toggleConcentrationMode = useAppStore((s) => s.toggleConcentrationMode);
   const setTheme = useAppStore((s) => s.setTheme);
   const setLocale = useAppStore((s) => s.setLocale);
+  const editor = useAppStore((s) => s.editor);
+  const setPageWidth = useAppStore((s) => s.setPageWidth);
+  const setFocusMode = useAppStore((s) => s.setFocusMode);
+  const toggleTypewriterMode = useAppStore((s) => s.toggleTypewriterMode);
+  const toggleSmartTypography = useAppStore((s) => s.toggleSmartTypography);
+  const toggleVimMode = useAppStore((s) => s.toggleVimMode);
 
   const [query, setQuery] = useState('');
+
+  if (!open) return null;
 
   const runAndClose = (action: () => void) => {
     action();
@@ -77,9 +96,66 @@ export function CommandPalette() {
               </Command.Empty>
 
               <Command.Group
+                heading={t('Glue & Splitting')}
+                className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] px-2 py-1"
+              >
+                <Command.Item
+                  value="edit group in glue mode continuous"
+                  onSelect={() =>
+                    runAndClose(() => {
+                      const ws = useWorkspaceStore.getState();
+                      const visible = getOrderedFilteredSheets(ws);
+                      if (visible.length > 0) {
+                        void useGlueStore
+                          .getState()
+                          .openGlue(
+                            visible.map((s) => s.rel_path),
+                            ws.selectedFolderRelPath ?? t('All Sheets'),
+                          );
+                      }
+                    })
+                  }
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] font-normal normal-case tracking-normal text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Layers className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ink-muted)]" />
+                    <span>{t('Edit group in Glue')}</span>
+                  </span>
+                </Command.Item>
+                <Command.Item
+                  value="split sheet at cursor ctrl shift s"
+                  onSelect={() =>
+                    runAndClose(() => {
+                      void triggerSplitAtCursor();
+                    })
+                  }
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] font-normal normal-case tracking-normal text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Scissors className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ink-muted)]" />
+                    <span>{t('Split sheet at cursor')}</span>
+                  </span>
+                  <kbd className="text-[11px] text-[var(--ink-muted)]">Ctrl+Shift+S</kbd>
+                </Command.Item>
+              </Command.Group>
+
+              <Command.Group
                 heading={t('Library')}
                 className="text-[11px] font-semibold text-[var(--ink-muted)] px-1"
               >
+                <Command.Item
+                  value={`${t('Open Folder…')} Open Folder Workspace`}
+                  onSelect={() =>
+                    runAndClose(() => void useWorkspaceStore.getState().pickAndOpenWorkspace())
+                  }
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <FolderOpen className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                    <span>{t('Open Folder…')}</span>
+                  </span>
+                </Command.Item>
+
                 <Command.Item
                   value={`${t('Toggle Library')} Library Ctrl+1`}
                   onSelect={() => runAndClose(() => void toggleLibrary())}
@@ -127,6 +203,103 @@ export function CommandPalette() {
                   </span>
                   <span className="font-mono text-[11px] text-[var(--ink-muted)]">Ctrl+4</span>
                 </Command.Item>
+              </Command.Group>
+
+              <Command.Group
+                heading="Editor"
+                className="text-[11px] font-semibold text-[var(--ink-muted)] px-1 pt-2"
+              >
+                <Command.Item
+                  value="Toggle Typewriter Mode Typewriter Scroll"
+                  onSelect={() => runAndClose(() => void toggleTypewriterMode())}
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <AlignCenter className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                    <span>{t('Toggle Typewriter Mode')}</span>
+                  </span>
+                  {editor.typewriter_mode && (
+                    <Check className="w-4 h-4 stroke-[2] text-[var(--clio-accent)]" />
+                  )}
+                </Command.Item>
+
+                <Command.Item
+                  value="Toggle Smart Typography Quotes Dashes"
+                  onSelect={() => runAndClose(() => void toggleSmartTypography())}
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                    <span>{t('Toggle Smart Typography')}</span>
+                  </span>
+                  {editor.smart_typography && (
+                    <Check className="w-4 h-4 stroke-[2] text-[var(--clio-accent)]" />
+                  )}
+                </Command.Item>
+
+                <Command.Item
+                  value="Toggle Vim Mode Modal"
+                  onSelect={() => runAndClose(() => void toggleVimMode())}
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Terminal className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                    <span>{t('Toggle Vim Mode')}</span>
+                  </span>
+                  {editor.vim_mode && (
+                    <Check className="w-4 h-4 stroke-[2] text-[var(--clio-accent)]" />
+                  )}
+                </Command.Item>
+
+                {(['off', 'paragraph', 'sentence'] as const).map((mode) => {
+                  const label =
+                    mode === 'off'
+                      ? 'Focus Mode: Off'
+                      : mode === 'paragraph'
+                        ? 'Focus Mode: Paragraph'
+                        : 'Focus Mode: Sentence';
+                  return (
+                    <Command.Item
+                      key={mode}
+                      value={`Editor ${label}`}
+                      onSelect={() => runAndClose(() => void setFocusMode(mode))}
+                      className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Eye className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                        <span>{t(label)}</span>
+                      </span>
+                      {editor.focus_mode === mode && (
+                        <Check className="w-4 h-4 stroke-[2] text-[var(--clio-accent)]" />
+                      )}
+                    </Command.Item>
+                  );
+                })}
+
+                {(['regular', 'wide', 'wider'] as const).map((width) => {
+                  const label =
+                    width === 'regular'
+                      ? 'Page Width: Regular'
+                      : width === 'wide'
+                        ? 'Page Width: Wide'
+                        : 'Page Width: Wider';
+                  return (
+                    <Command.Item
+                      key={width}
+                      value={`Editor ${label}`}
+                      onSelect={() => runAndClose(() => void setPageWidth(width))}
+                      className="flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] text-[var(--ink-primary)] cursor-pointer data-[selected=true]:bg-[var(--bg-active)]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Type className="w-4 h-4 stroke-[1.75] text-[var(--ink-secondary)]" />
+                        <span>{t(label)}</span>
+                      </span>
+                      {editor.page_width === width && (
+                        <Check className="w-4 h-4 stroke-[2] text-[var(--clio-accent)]" />
+                      )}
+                    </Command.Item>
+                  );
+                })}
               </Command.Group>
 
               <Command.Group

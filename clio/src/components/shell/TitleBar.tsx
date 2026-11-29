@@ -13,6 +13,8 @@ import { memo, type MouseEvent } from 'react';
 import { clioBridge, type ThemeMode } from '../../bridge/clioBridge';
 import { t } from '../../i18n';
 import { useAppStore } from '../../store/appStore';
+import { useEditorStore } from '../../store/editorStore';
+import { useWorkspaceStore } from '../../store/workspaceStore';
 
 const THEME_CYCLE: ThemeMode[] = ['light', 'paper', 'night'];
 
@@ -30,6 +32,10 @@ export const TitleBar = memo(function TitleBar() {
   const toggleConcentrationMode = useAppStore((s) => s.toggleConcentrationMode);
   const setTheme = useAppStore((s) => s.setTheme);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
+  const rootName = useWorkspaceStore((s) => s.snapshot?.root_name ?? null);
+  const activeSheetTitle = useWorkspaceStore((s) => s.activePreview?.summary.title ?? null);
+  const typingFadeActive = useEditorStore((s) => s.typingFadeActive);
+  const requestWindowClose = useEditorStore((s) => s.requestWindowClose);
 
   void locale;
 
@@ -64,7 +70,9 @@ export const TitleBar = memo(function TitleBar() {
         borderColor: 'var(--border-hairline)',
       }}
       className={`border-b flex items-center justify-between px-3 select-none shrink-0 z-30 transition-opacity duration-200 ${
-        concentrationMode ? 'opacity-40 hover:opacity-100 focus-within:opacity-100' : 'opacity-100'
+        concentrationMode || typingFadeActive
+          ? 'opacity-40 hover:opacity-100 focus-within:opacity-100'
+          : 'opacity-100'
       }`}
       onMouseDown={handleMouseDown}
       onDoubleClick={handleDoubleClick}
@@ -81,7 +89,7 @@ export const TitleBar = memo(function TitleBar() {
               data-testid="mac-btn-close"
               aria-label={t('Close window')}
               title={t('Close window')}
-              onClick={() => void clioBridge.closeWindow()}
+              onClick={() => void requestWindowClose()}
               className="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] hover:brightness-95 transition-all"
             />
             <button
@@ -156,10 +164,12 @@ export const TitleBar = memo(function TitleBar() {
         className="flex-1 h-full flex items-center justify-center px-4 min-w-0 cursor-default"
       >
         <div className="flex items-center gap-2 text-[12px] truncate pointer-events-none">
-          <span className="text-[var(--ink-secondary)] font-medium">{t('Local Library')}</span>
+          <span className="text-[var(--ink-secondary)] font-medium">
+            {rootName ?? t('Local Library')}
+          </span>
           <span className="text-[var(--ink-muted)]">/</span>
           <span className="text-[var(--ink-primary)] font-medium truncate">
-            {t('Untitled Sheet')}
+            {activeSheetTitle ?? t('Untitled Sheet')}
           </span>
         </div>
       </div>
@@ -234,7 +244,7 @@ export const TitleBar = memo(function TitleBar() {
               data-testid="win-btn-close"
               aria-label={t('Close window')}
               title={t('Close window')}
-              onClick={() => void clioBridge.closeWindow()}
+              onClick={() => void requestWindowClose()}
               className="w-8 h-7 flex items-center justify-center rounded-[6px] text-[var(--ink-secondary)] hover:bg-[#D9383A] hover:text-white transition-colors"
             >
               <X className="w-3.5 h-3.5 stroke-[1.75]" />

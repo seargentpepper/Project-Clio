@@ -30,12 +30,147 @@ async workspaceOpen(rootPath: string) : Promise<Result<WorkspaceSnapshot, AppErr
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async fsCreateFolder(parentRelPath: string, name: string) : Promise<Result<WorkspaceSnapshot, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_create_folder", { parentRelPath, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsCreateSheet(parentRelPath: string, name: string) : Promise<Result<CreateSheetResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_create_sheet", { parentRelPath, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsRenameItem(relPath: string, newName: string) : Promise<Result<RenameItemResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_rename_item", { relPath, newName }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsTrashItem(relPath: string) : Promise<Result<WorkspaceSnapshot, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_trash_item", { relPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sheetReadPreview(relPath: string) : Promise<Result<SheetPreview, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sheet_read_preview", { relPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sheetRead(relPath: string) : Promise<Result<SheetDocument, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sheet_read", { relPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sheetSave(relPath: string, bodyMarkdown: string, expectedHash: string) : Promise<Result<SheetSaveResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sheet_save", { relPath, bodyMarkdown, expectedHash }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async folderSetOrder(folderRelPath: string, orderedNames: string[]) : Promise<Result<WorkspaceSnapshot, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("folder_set_order", { folderRelPath, orderedNames }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsMoveItem(sourceRelPath: string, targetFolderRelPath: string) : Promise<Result<MoveItemResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_move_item", { sourceRelPath, targetFolderRelPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sortRulesGet() : Promise<Result<WorkspaceSortRules, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sort_rules_get") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sortRuleSet(folderRelPath: string, rule: SortRuleKind) : Promise<Result<WorkspaceSortRules, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sort_rule_set", { folderRelPath, rule }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async indexQueryFilter(query: SmartFilterQuery) : Promise<Result<SheetSummary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("index_query_filter", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async filtersList() : Promise<Result<SavedFiltersPayload, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("filters_list") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async filtersSaveAll(filters: SavedSmartFilter[]) : Promise<Result<SavedFiltersPayload, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("filters_save_all", { filters }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sheetsReadBatch(relPaths: string[]) : Promise<Result<BatchSheetItem[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sheets_read_batch", { relPaths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sheetSplitAtOffset(relPath: string, markdownBefore: string, markdownAfter: string, expectedHash: string) : Promise<Result<SplitSheetResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sheet_split_at_offset", { relPath, markdownBefore, markdownAfter, expectedHash }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
 /** user-defined events **/
 
 
+export const events = __makeEvents__<{
+conflictResolvedEvent: ConflictResolvedEvent,
+workspaceDeltaEvent: WorkspaceDeltaEvent
+}>({
+conflictResolvedEvent: "conflict-resolved-event",
+workspaceDeltaEvent: "workspace-delta-event"
+})
 
 /** user-defined constants **/
 
@@ -44,19 +179,40 @@ async workspaceOpen(rootPath: string) : Promise<Result<WorkspaceSnapshot, AppErr
 /** user-defined types **/
 
 export type AppError = { code: string; category: ErrorCategory; message: string; user_key: string; recoverable: boolean }
+export type BatchSheetItem = { rel_path: string; document: SheetDocument | null; error: AppError | null }
 export type BootstrapPayload = { platform: PlatformKind; app_version: string; settings: UserSettings; available_languages: LanguageOption[]; recovered_from_corrupt_config: boolean }
+export type ConflictResolvedEvent = { original_rel_path: string; conflict_rel_path: string; conflict_file_name: string }
+export type CreateSheetResult = { snapshot: WorkspaceSnapshot; created_rel_path: string }
+export type EditorSettings = { page_width?: PageWidth; typewriter_mode?: boolean; focus_mode?: FocusMode; smart_typography?: boolean; vim_mode?: boolean }
 export type ErrorCategory = "io" | "sync" | "metadata" | "security" | "internal"
+export type FocusMode = "off" | "paragraph" | "sentence"
 export type FolderNode = { rel_path: string; name: string; children: FolderNode[]; sheet_count: number; total_sheet_count: number }
+export type GoalFilterState = "any" | "pending" | "met"
+export type KeywordMatchMode = "all" | "any" | "none"
 export type LanguageOption = { code: string; native_name: string }
-export type PanelLayoutState = { library_open: boolean; sheet_list_open: boolean; inspector_open: boolean; concentration_mode: boolean; previous_panels: PreviousPanels | null }
+export type MoveItemResult = { snapshot: WorkspaceSnapshot; new_rel_path: string; renamed_on_collision: boolean }
+export type PageWidth = "regular" | "wide" | "wider"
+export type PanelLayoutState = { library_open: boolean; sheet_list_open: boolean; inspector_open: boolean; concentration_mode: boolean; previous_panels: PreviousPanels | null; library_width?: number | null; sheet_list_width?: number | null }
 export type PlatformKind = "windows" | "linux" | "macos"
 export type PreviousPanels = { library_open: boolean; sheet_list_open: boolean; inspector_open: boolean }
-export type SettingsPatch = { theme: ThemeMode | null; ui_language: string | null; layout: PanelLayoutState | null; last_workspace_path?: string | null }
+export type RenameItemResult = { snapshot: WorkspaceSnapshot; new_rel_path: string }
+export type SavedFiltersPayload = { filters: SavedSmartFilter[]; recovered_from_corruption: boolean }
+export type SavedSmartFilter = { id: string; name: string; query: SmartFilterQuery }
+export type SettingsPatch = { theme: ThemeMode | null; ui_language: string | null; layout: PanelLayoutState | null; last_workspace_path?: string | null; editor?: EditorSettings | null }
+export type SheetDocument = { summary: SheetSummary; body_markdown: string; disk_hash: string; read_only: boolean }
 export type SheetMetadata = { id?: string | null; goal?: number | null; keywords?: string[]; synopsis?: string | null; status?: string | null; bibliography?: string | null; csl_style?: string | null; created_at?: string | null }
+export type SheetPreview = { summary: SheetSummary; body_markdown: string }
+export type SheetSaveOutcome = "saved" | "conflict_resolved"
+export type SheetSaveResult = { outcome: SheetSaveOutcome; new_hash: string; summary: SheetSummary; snapshot: WorkspaceSnapshot; conflict_rel_path: string | null }
 export type SheetSummary = { rel_path: string; folder_rel_path: string; file_name: string; title: string; excerpt: string; word_count: number; char_count: number; modified_ms: number; metadata: SheetMetadata; frontmatter_malformed: boolean; is_cloud_placeholder: boolean }
+export type SmartFilterQuery = { keywords?: string[]; keyword_mode?: KeywordMatchMode; text?: string | null; status?: string | null; goal_state?: GoalFilterState; modified_within_days?: number | null }
+export type SortRuleKind = "manual" | "alpha_asc" | "alpha_desc" | "modified_desc" | "word_count_desc"
+export type SplitSheetResult = { snapshot: WorkspaceSnapshot; original_save: SheetSaveResult; new_sheet_document: SheetDocument }
 export type ThemeMode = "light" | "paper" | "night"
-export type UserSettings = { schema_version: number; theme: ThemeMode; ui_language: string; layout: PanelLayoutState; last_workspace_path?: string | null; recent_workspaces?: string[] }
+export type UserSettings = { schema_version: number; theme: ThemeMode; ui_language: string; layout: PanelLayoutState; last_workspace_path?: string | null; recent_workspaces?: string[]; editor?: EditorSettings }
+export type WorkspaceDeltaEvent = { snapshot: WorkspaceSnapshot; changed_paths: string[] }
 export type WorkspaceSnapshot = { root_path: string; root_name: string; tree: FolderNode; sheets: SheetSummary[] }
+export type WorkspaceSortRules = { rules: Partial<{ [key in string]: SortRuleKind }> }
 
 /** tauri-specta globals **/
 

@@ -1,4 +1,5 @@
 pub mod cloud_guard;
+pub mod filter_engine;
 pub mod ignore_rules;
 pub mod locale_detector;
 pub mod markdown_parser;
@@ -6,4 +7,5 @@ pub mod order_resolver;
 pub mod path_guard;
 pub mod settings_store;
 pub mod workspace_service;
+pub mod workspace_watcher;
 pub mod write_fingerprints;

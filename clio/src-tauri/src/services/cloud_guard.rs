@@ -10,7 +10,11 @@ pub trait CloudDetector: Send + Sync {
 }
 
 pub fn check_windows_cloud_attributes(attrs: u32) -> bool {
-    (attrs & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) != 0
+    (attrs
+        & (FILE_ATTRIBUTE_OFFLINE
+            | FILE_ATTRIBUTE_RECALL_ON_OPEN
+            | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS))
+        != 0
 }
 
 #[derive(Debug, Default)]
@@ -63,7 +67,9 @@ mod tests {
         assert!(check_windows_cloud_attributes(
             FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
         ));
-        assert!(check_windows_cloud_attributes(FILE_ATTRIBUTE_RECALL_ON_OPEN));
+        assert!(check_windows_cloud_attributes(
+            FILE_ATTRIBUTE_RECALL_ON_OPEN
+        ));
         assert!(!check_windows_cloud_attributes(FILE_ATTRIBUTE_ARCHIVE));
 
         let dir = tempdir().expect("tempdir");
@@ -75,13 +81,9 @@ mod tests {
         let detector = FakeCloudDetector {
             remote_name: "remoto.md".to_string(),
         };
-        assert!(detector.is_cloud_placeholder(
-            &cloud_path,
-            &fs::metadata(&cloud_path).expect("cloud meta")
-        ));
-        assert!(!detector.is_cloud_placeholder(
-            &local_path,
-            &fs::metadata(&local_path).expect("local meta")
-        ));
+        assert!(detector
+            .is_cloud_placeholder(&cloud_path, &fs::metadata(&cloud_path).expect("cloud meta")));
+        assert!(!detector
+            .is_cloud_placeholder(&local_path, &fs::metadata(&local_path).expect("local meta")));
     }
 }

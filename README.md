@@ -7,13 +7,13 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.1.0-stage0 (Etapa 1 en curso)" src="https://img.shields.io/badge/versión-0.1.0--stage0%20(Etapa%201%20en%20curso)-orange?style=flat-square">
+  <img alt="Versión 0.4.0-stage3 (Etapa 3 completada)" src="https://img.shields.io/badge/versión-0.4.0--stage3%20(Etapa%203%20completada)-green?style=flat-square">
   <img alt="Tauri v2 + Rust" src="https://img.shields.io/badge/Tauri%20v2%20%2B%20Rust-Native%20Desktop-b7410e?style=flat-square">
   <img alt="Sin Electron, sin nube" src="https://img.shields.io/badge/Diferenciador-Sin%20Electron%20%C2%B7%20Sin%20nube-fff100?style=flat-square&labelColor=1e1e1e">
   <img alt="Frontend React 19" src="https://img.shields.io/badge/Frontend-React%2019-blue?style=flat-square">
 </p>
 
-> **Nota:** el proyecto es pre-alfa. Hoy existe el cascarón de la aplicación (Etapa 0) y el motor de archivos está en construcción (Etapa 1). No hay instalador publicado ni editor funcional todavía. Landing page: [index.html](./index.html).
+> **Nota:** el proyecto está en desarrollo activo (pre-alfa). Las **Etapas 0, 1, 2 y 3 están completadas**: cuenta con ventana nativa Tauri v2, gestión de carpetas reales `.md` + YAML con vigilancia en tiempo real, editor híbrido `CodeMirror 6`, columnas redimensionables, lista virtualizada, Drag & Drop + seriación por carpeta, filtros inteligentes persistentes y Modo *Glue* con *Split at Cursor*. Aún no hay instalador publicado. Landing page: [index.html](./index.html).
 
 ---
 
@@ -62,16 +62,16 @@ La fórmula de diseño es **94% Ulysses + 3% Scrivener + 3% Esencia NEO**. El de
   • Snapshots, Darlings                • PDF, EPUB, DOCX por hoja de estilo
 ```
 
-Las etapas 1 y 2 están parcialmente construidas o pendientes; ver sección 6.
+Las etapas 0, 1 y 2 están cerradas y verificadas; la Etapa 3 está en curso (ver sección 6).
 
 ### Cómo funciona la interfaz
 
-- **Biblioteca (`Ctrl/Cmd+1`)**: panel izquierdo con carpetas y grupos (`LibrarySidebar.tsx`).
-- **Lista de Hojas (`Ctrl/Cmd+2`)**: panel central con las hojas de la selección (`SheetListPane.tsx`).
-- **Editor (siempre visible)**: lienzo de escritura (`EditorStage.tsx`); hoy es un cascarón sin edición.
-- **Inspector (`Ctrl/Cmd+4`)**: cajón derecho para notas y metadatos (`InspectorDrawer.tsx`).
+- **Biblioteca (`Ctrl/Cmd+1`)**: panel izquierdo con carpetas reales y grupos (`LibrarySidebar.tsx`).
+- **Lista de Hojas (`Ctrl/Cmd+2`)**: panel central con los archivos `.md` de la carpeta activa (`SheetListPane.tsx`).
+- **Editor (siempre visible)**: lienzo híbrido `CodeMirror 6` (*Markdown XL*, tipografía inteligente por idioma, *Typewriter*, *Focus Mode*, búsqueda `Ctrl+F/H`, modo Vim y autoguardado atómico en `EditorStage.tsx` / `EditorCanvas.tsx`).
+- **Inspector (`Ctrl/Cmd+4`)**: cajón derecho preparado para notas, metadatos y snapshots (`InspectorDrawer.tsx`, Etapa 4).
 - **Modo Concentración (`Ctrl/Cmd+3`)**: oculta todo salvo el editor y restaura los paneles previos al salir.
-- **Paleta rápida (`Ctrl/Cmd+K`)**: acciones y navegación con `cmdk` (`CommandPalette.tsx`).
+- **Paleta rápida (`Ctrl/Cmd+K`)**: acciones, temas, idiomas y ajustes de escritura con `cmdk` (`CommandPalette.tsx`).
 
 ---
 
@@ -88,7 +88,7 @@ Esta sección resume los invariantes técnicos del código para que cualquier de
 
 ### B. Puente IPC tipado (`clio/src-tauri/src/commands/`, `clio/src/ipc/bindings.ts`, `clio/src/bridge/clioBridge.ts`)
 
-1. Hay 3 comandos IPC activos: `app_bootstrap`, `settings_update` y `workspace_open`; el contrato único vive en [docs/contracts/ipc.md](./docs/contracts/ipc.md).
+1. Hay 10 comandos IPC activos (`app_bootstrap`, `settings_update`, `workspace_open`, `fs_create_folder`, `fs_create_sheet`, `fs_rename_item`, `fs_trash_item`, `sheet_read_preview`, `sheet_read`, `sheet_save`) y 2 eventos (`fs://workspace-delta`, `fs://conflict-resolved`); el contrato único vive en [docs/contracts/ipc.md](./docs/contracts/ipc.md).
 2. `tauri-specta` autogenera `bindings.ts`; ningún componente llama `invoke()` directamente.
 3. Todo error cruza como `AppError` serializable ([docs/error-taxonomy.md](./docs/error-taxonomy.md)); está prohibido `unwrap()`, `expect()` y `panic!()` en comandos.
 4. **Por qué importa:** los tipos TypeScript no pueden divergir del backend Rust, y un fallo nunca cierra la ventana.
@@ -211,21 +211,22 @@ cargo fmt --check
 | Versión / Hito | Estado | Qué incluye |
 |---|---|---|
 | `Pre-0.1.0` — Preparación SDD | `✅ Cerrada` | Visión y stack · metodología de 8 fases · constitución, contratos y registros · plan de retiro de `neo/`. |
-| **`0.1.0-stage0` — Etapa 0 Cascarón** | `✅ Actual` | Ventana Tauri sin bordes · 3 paneles + inspector · paleta `Ctrl/Cmd+K` · 3 temas · 19 idiomas · ajustes atómicos. |
-| `Etapa 1` — Motor de archivos | `🚧 En curso` | Carpetas Markdown/YAML reales · vigilancia · índice en Rust · comando `workspace_open`. |
-| **Etapas 2–3 — Editor y Ulysses** | `🔜 Próximo` | Lienzo `CodeMirror 6` · filtros inteligentes · modo *Glue*. |
-| **Etapas 4–5 — Estructura y publicación** | `🔜 Próximo` | Corkboard · Split View · Snapshots · Darlings · exportación `Typst`/`Pandoc`. |
+| `0.1.0-stage0` — Etapa 0 Cascarón | `✅ Cerrada` | Ventana Tauri sin bordes · 3 paneles + inspector · paleta `Ctrl/Cmd+K` · 3 temas · 19 idiomas · ajustes atómicos. |
+| `0.1.0-stage1` — Etapa 1 Motor de archivos | `✅ Cerrada` | Carpetas Markdown/YAML reales · vigilancia `notify` · índice `DashMap` · papelera del SO · protección *cloud placeholders*. |
+| `0.3.0-stage2` — Etapa 2 Lienzo `CodeMirror 6` | `✅ Cerrada` | Editor híbrido *Markdown XL* · tipografía inteligente · *Typewriter/Focus* · modo Vim · autoguardado atómico + rescate de conflictos. |
+| **`0.4.0-stage3` — Etapa 3 Tres Paneles + Filtros + *Glue*** | `✅ Actual` | Columnas redimensionables · lista virtualizada · Drag & Drop y seriación por carpeta · filtros inteligentes persistentes · Modo *Glue* y *Split at Cursor*. |
+| **Etapas 4–5 — Estructura y publicación** | `🔜 Próximo` | Inspector YAML · Corkboard · Split View · Snapshots · Darlings · exportación `Typst`/`Pandoc`. |
 | **Etapa 6 — Pulido** | `🔜 Próximo` | Ortografía con `spellbook` · respaldos · migrador de bibliotecas NEO · retiro total de `neo/`. |
 
 ### Hecho vs. por hacer
 
 - [x] Documentación rectora, contratos y registros de gobernanza.
-- [x] Cascarón de interfaz con barra de título, paneles, atajos y temas.
-- [x] Persistencia de ajustes con escritura atómica y recuperación.
-- [x] Catálogos de 19 idiomas y fuentes con licencias preservadas.
-- [ ] Lectura de carpetas reales y vigilancia de cambios (Etapa 1, en curso).
-- [ ] Editor de texto funcional (Etapa 2).
-- [ ] Filtros inteligentes y unión de hojas (Etapa 3).
+- [x] Cascarón de interfaz con barra de título, paneles, atajos y temas (Etapa 0).
+- [x] Persistencia de ajustes con escritura atómica y recuperación (Etapa 0).
+- [x] Catálogos de 19 idiomas y fuentes con licencias preservadas (Etapa 0).
+- [x] Lectura de carpetas reales `.md` + YAML, índice en Rust y vigilancia de cambios (Etapa 1).
+- [x] Editor híbrido `CodeMirror 6` con *Markdown XL*, autoguardado atómico y resolución no destructiva de conflictos (Etapa 2).
+- [x] Paneles redimensionables, Drag & Drop/seriación, filtros inteligentes y Modo *Glue* (Etapa 3).
 - [ ] Corkboard, Split View, Snapshots y Darlings (Etapa 4).
 - [ ] Exportación a PDF/EPUB/DOCX (Etapa 5).
 - [ ] Instaladores firmados para Windows, macOS y Linux (Etapa 6).

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fs-create-sheet"
+description = "Enables the fs_create_sheet command without any pre-configured scope."
+commands.allow = ["fs_create_sheet"]
+
+[[permission]]
+identifier = "deny-fs-create-sheet"
+description = "Denies the fs_create_sheet command without any pre-configured scope."
+commands.deny = ["fs_create_sheet"]

@@ -12,8 +12,16 @@ pub struct ParsedMarkdown {
     pub word_count: u32,
     pub char_count: u32,
     pub body_markdown: String,
+    pub raw_frontmatter_prefix: Option<String>,
     pub metadata: SheetMetadata,
     pub frontmatter_malformed: bool,
+}
+
+pub fn reassemble_document(raw_frontmatter_prefix: Option<&str>, body_markdown: &str) -> String {
+    match raw_frontmatter_prefix {
+        Some(prefix) => format!("{prefix}{body_markdown}"),
+        None => body_markdown.to_string(),
+    }
 }
 
 enum FrontmatterSplit<'a> {
@@ -65,21 +73,38 @@ fn truncate_excerpt(text: &str, max_chars: usize) -> String {
 }
 
 pub fn parse_markdown_document(raw: &str, fallback_stem: &str) -> ParsedMarkdown {
-    let (metadata, frontmatter_malformed, body_slice) = match split_frontmatter(raw) {
-        FrontmatterSplit::None(body) => (SheetMetadata::default(), false, body),
-        FrontmatterSplit::Unclosed { raw: full } => (SheetMetadata::default(), true, full),
-        FrontmatterSplit::Closed { yaml, body } => {
-            if yaml.trim().is_empty() {
-                (SheetMetadata::default(), false, body)
-            } else {
-                match serde_yml::from_str::<SheetMetadata>(yaml) {
-                    Ok(meta) => (meta, false, body),
-                    Err(_) => (SheetMetadata::default(), true, body),
+    let (metadata, frontmatter_malformed, raw_frontmatter_prefix, body_markdown) =
+        match split_frontmatter(raw) {
+            FrontmatterSplit::None(body) => {
+                (SheetMetadata::default(), false, None, body.to_string())
+            }
+            FrontmatterSplit::Unclosed { raw: full } => {
+                (SheetMetadata::default(), true, None, full.to_string())
+            }
+            FrontmatterSplit::Closed { yaml, body } => {
+                let body_trimmed = body.trim_start_matches(['\r', '\n']);
+                let prefix_len = raw.len().saturating_sub(body_trimmed.len());
+                let prefix = Some(raw[..prefix_len].to_string());
+                if yaml.trim().is_empty() {
+                    (
+                        SheetMetadata::default(),
+                        false,
+                        prefix,
+                        body_trimmed.to_string(),
+                    )
+                } else {
+                    match serde_yml::from_str::<SheetMetadata>(yaml) {
+                        Ok(meta) => (meta, false, prefix, body_trimmed.to_string()),
+                        Err(_) => (
+                            SheetMetadata::default(),
+                            true,
+                            prefix,
+                            body_trimmed.to_string(),
+                        ),
+                    }
                 }
             }
-        }
-    };
-    let body_markdown = body_slice.trim_start_matches(['\r', '\n']).to_string();
+        };
 
     let parser = Parser::new(&body_markdown);
     let mut in_first_heading = false;
@@ -136,6 +161,7 @@ pub fn parse_markdown_document(raw: &str, fallback_stem: &str) -> ParsedMarkdown
         word_count,
         char_count,
         body_markdown,
+        raw_frontmatter_prefix,
         metadata,
         frontmatter_malformed,
     }

@@ -10,7 +10,24 @@ fn main() {
         "settings_update",
         "workspace_open",
         "fs_create_folder",
+        "fs_create_sheet",
+        "fs_rename_item",
+        "fs_trash_item",
+        "sheet_read_preview",
+        "sheet_read",
+        "sheet_save",
+        "folder_set_order",
+        "fs_move_item",
+        "sort_rules_get",
+        "sort_rule_set",
+        "index_query_filter",
+        "filters_list",
+        "filters_save_all",
+        "sheets_read_batch",
+        "sheet_split_at_offset",
     ]);
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(app_manifest))
-        .expect("failed to run tauri-build");
+    let attrs = tauri_build::Attributes::new()
+        .app_manifest(app_manifest)
+        .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
+    tauri_build::try_build(attrs).expect("failed to run tauri-build");
 }

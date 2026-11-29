@@ -1,4 +1,7 @@
+import { triggerSplitAtCursor } from '../editor/splitAction';
 import { useAppStore } from '../store/appStore';
+import { useEditorStore } from '../store/editorStore';
+import { useGlueStore } from '../store/glueStore';
 
 /**
  * Ported from NEO's battle-tested international keyboard helper:
@@ -59,9 +62,20 @@ export function bindGlobalShortcuts(): () => void {
       event.preventDefault();
       const state = useAppStore.getState();
       state.setCommandPaletteOpen(!state.commandPaletteOpen);
+      return;
+    }
+    if (letter === 's' && event.shiftKey) {
+      event.preventDefault();
+      void triggerSplitAtCursor();
+      return;
+    }
+    if (letter === 's' && !event.shiftKey) {
+      event.preventDefault();
+      void useEditorStore.getState().flushActiveSheet();
+      void useGlueStore.getState().flushAllDirty();
     }
   };
 
-  window.addEventListener('keydown', onKeyDown);
-  return () => window.removeEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
+  return () => window.removeEventListener('keydown', onKeyDown, true);
 }

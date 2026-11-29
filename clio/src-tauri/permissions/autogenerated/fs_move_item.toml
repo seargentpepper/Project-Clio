@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fs-move-item"
+description = "Enables the fs_move_item command without any pre-configured scope."
+commands.allow = ["fs_move_item"]
+
+[[permission]]
+identifier = "deny-fs-move-item"
+description = "Denies the fs_move_item command without any pre-configured scope."
+commands.deny = ["fs_move_item"]

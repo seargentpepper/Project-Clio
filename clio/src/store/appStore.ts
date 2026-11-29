@@ -2,13 +2,40 @@ import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
   clioBridge,
+  type EditorSettings,
+  type FocusMode,
   type LanguageOption,
+  type PageWidth,
   type PanelLayoutState,
   type PlatformKind,
   type SettingsPatch,
   type ThemeMode,
 } from '../bridge/clioBridge';
 import { getSupportedLocales, setActiveLocale, t } from '../i18n';
+import { useWorkspaceStore } from './workspaceStore';
+
+const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
+  page_width: 'regular',
+  typewriter_mode: false,
+  focus_mode: 'off',
+  smart_typography: true,
+  vim_mode: false,
+};
+
+export const MIN_LIBRARY_WIDTH = 180;
+export const MAX_LIBRARY_WIDTH = 360;
+export const DEFAULT_LIBRARY_WIDTH = 240;
+export const MIN_SHEET_LIST_WIDTH = 220;
+export const MAX_SHEET_LIST_WIDTH = 420;
+export const DEFAULT_SHEET_LIST_WIDTH = 272;
+
+export function clampLibraryWidth(width: number): number {
+  return Math.max(MIN_LIBRARY_WIDTH, Math.min(MAX_LIBRARY_WIDTH, Math.round(width)));
+}
+
+export function clampSheetListWidth(width: number): number {
+  return Math.max(MIN_SHEET_LIST_WIDTH, Math.min(MAX_SHEET_LIST_WIDTH, Math.round(width)));
+}
 
 export interface AppState {
   hydrated: boolean;
@@ -17,6 +44,7 @@ export interface AppState {
   locale: string;
   availableLanguages: LanguageOption[];
   layout: PanelLayoutState;
+  editor: EditorSettings;
   commandPaletteOpen: boolean;
   hydrateFromBootstrap: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
@@ -25,6 +53,13 @@ export interface AppState {
   toggleSheetList: () => Promise<void>;
   toggleInspector: () => Promise<void>;
   toggleConcentrationMode: () => Promise<void>;
+  setLibraryWidth: (width: number, persist?: boolean) => Promise<void>;
+  setSheetListWidth: (width: number, persist?: boolean) => Promise<void>;
+  setPageWidth: (width: PageWidth) => Promise<void>;
+  setFocusMode: (mode: FocusMode) => Promise<void>;
+  toggleTypewriterMode: () => Promise<void>;
+  toggleSmartTypography: () => Promise<void>;
+  toggleVimMode: () => Promise<void>;
   setCommandPaletteOpen: (open: boolean) => void;
 }
 
@@ -66,7 +101,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     inspector_open: false,
     concentration_mode: false,
     previous_panels: null,
+    library_width: null,
+    sheet_list_width: null,
   },
+  editor: { ...DEFAULT_EDITOR_SETTINGS },
   commandPaletteOpen: false,
 
   hydrateFromBootstrap: async () => {
@@ -82,7 +120,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         locale: resolvedLocale,
         availableLanguages: available_languages,
         layout: settings.layout,
+        editor: settings.editor ? { ...DEFAULT_EDITOR_SETTINGS, ...settings.editor } : { ...DEFAULT_EDITOR_SETTINGS },
       });
+      if (settings.last_workspace_path) {
+        void useWorkspaceStore.getState().restoreLastWorkspace(settings.last_workspace_path);
+      }
       return;
     }
     syncThemeAttribute('light');
@@ -97,6 +139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: null,
       layout: null,
       last_workspace_path: null,
+      editor: null,
     });
   },
 
@@ -108,6 +151,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: resolved,
       layout: null,
       last_workspace_path: null,
+      editor: null,
     });
   },
 
@@ -124,6 +168,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: null,
       layout: next,
       last_workspace_path: null,
+      editor: null,
     });
   },
 
@@ -140,6 +185,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: null,
       layout: next,
       last_workspace_path: null,
+      editor: null,
     });
   },
 
@@ -156,6 +202,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: null,
       layout: next,
       last_workspace_path: null,
+      editor: null,
     });
   },
 
@@ -163,6 +210,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const cur = get().layout;
     if (!cur.concentration_mode) {
       const next: PanelLayoutState = {
+        ...cur,
         library_open: false,
         sheet_list_open: false,
         inspector_open: false,
@@ -179,6 +227,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ui_language: null,
         layout: next,
         last_workspace_path: null,
+        editor: null,
       });
       return;
     }
@@ -186,6 +235,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const prev = cur.previous_panels;
     const anyPrevOpen = Boolean(prev && (prev.library_open || prev.sheet_list_open || prev.inspector_open));
     const next: PanelLayoutState = {
+      ...cur,
       library_open: anyPrevOpen && prev ? prev.library_open : true,
       sheet_list_open: anyPrevOpen && prev ? prev.sheet_list_open : true,
       inspector_open: anyPrevOpen && prev ? prev.inspector_open : false,
@@ -198,6 +248,102 @@ export const useAppStore = create<AppState>((set, get) => ({
       ui_language: null,
       layout: next,
       last_workspace_path: null,
+      editor: null,
+    });
+  },
+
+  setLibraryWidth: async (width: number, persist = true) => {
+    const clamped = clampLibraryWidth(width);
+    const cur = get().layout;
+    const next: PanelLayoutState = { ...cur, library_width: clamped };
+    set({ layout: next });
+    if (persist) {
+      await persistPatchNonBlocking({
+        theme: null,
+        ui_language: null,
+        layout: next,
+        last_workspace_path: null,
+        editor: null,
+      });
+    }
+  },
+
+  setSheetListWidth: async (width: number, persist = true) => {
+    const clamped = clampSheetListWidth(width);
+    const cur = get().layout;
+    const next: PanelLayoutState = { ...cur, sheet_list_width: clamped };
+    set({ layout: next });
+    if (persist) {
+      await persistPatchNonBlocking({
+        theme: null,
+        ui_language: null,
+        layout: next,
+        last_workspace_path: null,
+        editor: null,
+      });
+    }
+  },
+
+  setPageWidth: async (width: PageWidth) => {
+    const next: EditorSettings = { ...get().editor, page_width: width };
+    set({ editor: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: next,
+    });
+  },
+
+  setFocusMode: async (mode: FocusMode) => {
+    const next: EditorSettings = { ...get().editor, focus_mode: mode };
+    set({ editor: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: next,
+    });
+  },
+
+  toggleTypewriterMode: async () => {
+    const cur = get().editor;
+    const next: EditorSettings = { ...cur, typewriter_mode: !cur.typewriter_mode };
+    set({ editor: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: next,
+    });
+  },
+
+  toggleSmartTypography: async () => {
+    const cur = get().editor;
+    const next: EditorSettings = { ...cur, smart_typography: !cur.smart_typography };
+    set({ editor: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: next,
+    });
+  },
+
+  toggleVimMode: async () => {
+    const cur = get().editor;
+    const next: EditorSettings = { ...cur, vim_mode: !cur.vim_mode };
+    set({ editor: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: next,
     });
   },
 

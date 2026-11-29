@@ -63,7 +63,7 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/scripts/icloud.test.js`, `power-loss.test.js`, `library-folder.test.js`, `library-move.test.js` | `REFERENCIA→BORRAR` | Sus casos borde (placeholders en la nube, cortes eléctricos, validación de rutas) deben estar cubiertos por tests nativos en Rust (`cargo test`). | `PENDIENTE` |
+| `neo/scripts/icloud.test.js`, `power-loss.test.js`, `library-folder.test.js`, `library-move.test.js` | `REFERENCIA→BORRAR` | Sus casos borde (placeholders en la nube, cortes eléctricos, validación de rutas) deben estar cubiertos por tests nativos en Rust (`cargo test`). | `ELIMINADO (Iteración 1)` |
 
 ---
 
@@ -72,11 +72,11 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/app/editor.js` | `REFERENCIA→BORRAR` | Reemplazado por `<EditorCanvas />` y `EditorController` sobre `CodeMirror 6`. | `PENDIENTE` |
-| `neo/app/typing.js`, `neo/app/paragraphs.js`, `neo/app/typing-rules.js` | `REFERENCIA→BORRAR` | Reemplazados por la extensión `neoSmartTypography` y reglas nativas Markdown en CM6. | `PENDIENTE` |
-| `neo/app/litrpg.js` | `REFERENCIA→BORRAR` | Reemplazado por la extensión opcional de bloques monoespaciados en CM6. | `PENDIENTE` |
-| `neo/app/vim.js` | `REFERENCIA→BORRAR` | Reemplazado por `@replit/codemirror-vim`. | `PENDIENTE` |
-| `neo/scripts/dashes.test.js`, `quotes.test.js`, `typewriter.test.js`, `typing-style.test.js`, `non-breaking-marks.test.js`, `spans.test.js`, `key-letter.test.js`, `zoom-rules.test.js`, `caret.e2e.js`, `dropcap.e2e.js`, `emphasis.e2e.js`, `litrpg.e2e.js`, `incoming-quotes.e2e.js`, `twodevices.e2e.js` | `REFERENCIA→BORRAR` | Casos borde migrados a Vitest / `cargo test` de Etapa 2. | `PENDIENTE` |
+| `neo/app/editor.js` | `REFERENCIA→BORRAR` | Reemplazado por `<EditorCanvas />` y `EditorController` sobre `CodeMirror 6`. | `ELIMINADO (Iteración 2)` |
+| `neo/app/typing.js`, `neo/app/paragraphs.js`, `neo/app/typing-rules.js` | `REFERENCIA→BORRAR` | Reemplazados por la extensión `neoSmartTypography` y reglas nativas Markdown en CM6. | `ELIMINADO (Iteración 2)` |
+| `neo/app/litrpg.js` | `REFERENCIA→BORRAR` | Reemplazado por la extensión opcional de bloques monoespaciados en CM6. | `ELIMINADO (Iteración 2)` |
+| `neo/app/vim.js` | `REFERENCIA→BORRAR` | Reemplazado por `@replit/codemirror-vim`. | `ELIMINADO (Iteración 2)` |
+| `neo/scripts/dashes.test.js`, `quotes.test.js`, `typewriter.test.js`, `typing-style.test.js`, `non-breaking-marks.test.js`, `spans.test.js`, `key-letter.test.js`, `zoom-rules.test.js`, `caret.e2e.js`, `dropcap.e2e.js`, `emphasis.e2e.js`, `litrpg.e2e.js`, `incoming-quotes.e2e.js`, `twodevices.e2e.js` | `REFERENCIA→BORRAR` | Casos borde migrados a Vitest / `cargo test` de Etapa 2. | `ELIMINADO (Iteración 2)` |
 
 ---
 
@@ -85,10 +85,10 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/app/nav.js`, `neo/app/tabs.js` | `REFERENCIA→BORRAR` | Reemplazados por la arquitectura de 3 paneles colapsables (eliminación de `#nav-pane` y `#bottombar #tabs`). | `PENDIENTE` |
-| `neo/app/menu.js`, `neo/app/options.js` | `REFERENCIA→BORRAR` | Reemplazados por menús nativos Tauri v2, atajos `LayoutStore` y panel de preferencias de Clio. | `PENDIENTE` |
-| `neo/app/core.js` | `REFERENCIA→BORRAR` | Sus roles estructurales (`CHAPTER_KINDS`) y lógica de títulos ya viven en el modelo de dominio de Rust y `WorkspaceStore`. | `PENDIENTE` |
-| `neo/scripts/tabs.e2e.js`, `options.e2e.js`, `pages.e2e.js`, `load.e2e.js`, `features.test.js` | `REFERENCIA→BORRAR` | Flujos de interfaz legacy ya superados por tests E2E de los 3 paneles. | `PENDIENTE` |
+| `neo/app/nav.js`, `neo/app/tabs.js` | `REFERENCIA→BORRAR` | Reemplazados por la arquitectura de 3 paneles colapsables (eliminación de `#nav-pane` y `#bottombar #tabs`). | `ELIMINADO (Iteración 3)` |
+| `neo/app/menu.js`, `neo/app/options.js` | `REFERENCIA→BORRAR` | Reemplazados por menús nativos Tauri v2, atajos `LayoutStore` y panel de preferencias de Clio. | `ELIMINADO (Iteración 3)` |
+| `neo/app/core.js` | `REFERENCIA→BORRAR` | Sus roles estructurales (`CHAPTER_KINDS`) y lógica de títulos ya viven en el modelo de dominio de Rust y `WorkspaceStore`. | `ELIMINADO (Iteración 3)` |
+| `neo/scripts/tabs.e2e.js`, `options.e2e.js`, `pages.e2e.js`, `load.e2e.js`, `features.test.js` | `REFERENCIA→BORRAR` | Flujos de interfaz legacy ya superados por tests E2E de los 3 paneles. | `ELIMINADO (Iteración 3)` |
 
 ---
 

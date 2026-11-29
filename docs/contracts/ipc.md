@@ -27,12 +27,29 @@
 | `app_bootstrap` | `v1` | *(ninguno)* | `BootstrapPayload` | `Internal` *(recupera silenciosamente ante config corrupta)* | `default` (`allow-app-bootstrap`) | Etapa 0 (`ACTIVO`) |
 | `settings_update` | `v1` | `patch: SettingsPatch` | `UserSettings` | `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-settings-update`) | Etapa 0 (`ACTIVO`) |
 | `workspace_open` | `v1` | `root_path: String` | `WorkspaceSnapshot` | `NotFound`, `InvalidPath`, `PermissionDenied`, `Internal` | `default` (`allow-workspace-open`) | Etapa 1 (`ACTIVO`) |
+| `fs_create_folder` | `v1` | `parent_rel_path: String, name: String` | `WorkspaceSnapshot` | `NotFound`, `InvalidPath`, `AlreadyExists`, `PermissionDenied`, `Internal` | `default` (`allow-fs-create-folder`) | Etapa 1 (`ACTIVO`) |
+| `fs_create_sheet` | `v1` | `parent_rel_path: String, name: String` | `CreateSheetResult` | `NotFound`, `InvalidPath`, `AlreadyExists`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-fs-create-sheet`) | Etapa 1 (`ACTIVO`) |
+| `fs_rename_item` | `v1` | `rel_path: String, new_name: String` | `RenameItemResult` | `NotFound`, `InvalidPath`, `AlreadyExists`, `PermissionDenied`, `Internal` | `default` (`allow-fs-rename-item`) | Etapa 1 (`ACTIVO`) |
+| `fs_trash_item` | `v1` | `rel_path: String` | `WorkspaceSnapshot` | `NotFound`, `InvalidPath`, `TrashFailed`, `PermissionDenied`, `Internal` | `default` (`allow-fs-trash-item`) | Etapa 1 (`ACTIVO`) |
+| `sheet_read_preview` | `v1` | `rel_path: String` | `SheetPreview` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `PermissionDenied`, `Internal` | `default` (`allow-sheet-read-preview`) | Etapa 1 (`ACTIVO`) |
+| `sheet_read` | `v1` | `rel_path: String` | `SheetDocument` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `PermissionDenied`, `Internal` | `default` (`allow-sheet-read`) | Etapa 2 (`ACTIVO`) |
+| `sheet_save` | `v1` | `rel_path: String, body_markdown: String, expected_hash: String` | `SheetSaveResult` | `NotFound`, `InvalidPath`, `MalformedFrontmatter`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sheet-save`) | Etapa 2 (`ACTIVO`) |
+| `folder_set_order` | `v1` | `folder_rel_path: String, ordered_names: Vec<String>` | `WorkspaceSnapshot` | `NotFound`, `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-folder-set-order`) | Etapa 3 (`ACTIVO`) |
+| `fs_move_item` | `v1` | `source_rel_path: String, target_folder_rel_path: String` | `MoveItemResult` | `NotFound`, `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-fs-move-item`) | Etapa 3 (`ACTIVO`) |
+| `sort_rules_get` | `v1` | *(ninguno)* | `WorkspaceSortRules` | `NotFound`, `Internal` | `default` (`allow-sort-rules-get`) | Etapa 3 (`ACTIVO`) |
+| `sort_rule_set` | `v1` | `folder_rel_path: String, rule: SortRuleKind` | `WorkspaceSortRules` | `NotFound`, `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sort-rule-set`) | Etapa 3 (`ACTIVO`) |
+| `index_query_filter` | `v1` | `query: SmartFilterQuery` | `Vec<SheetSummary>` | `NotFound`, `Internal` | `default` (`allow-index-query-filter`) | Etapa 3 (`ACTIVO`) |
+| `filters_list` | `v1` | *(ninguno)* | `SavedFiltersPayload` | `NotFound`, `Internal` | `default` (`allow-filters-list`) | Etapa 3 (`ACTIVO`) |
+| `filters_save_all` | `v1` | `filters: Vec<SavedSmartFilter>` | `SavedFiltersPayload` | `NotFound`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-filters-save-all`) | Etapa 3 (`ACTIVO`) |
+| `sheets_read_batch` | `v1` | `rel_paths: Vec<String>` | `Vec<BatchSheetItem>` | `NotFound`, `Internal` | `default` (`allow-sheets-read-batch`) | Etapa 3 (`ACTIVO`) |
+| `sheet_split_at_offset` | `v1` | `rel_path: String, markdown_before: String, markdown_after: String, expected_hash: String` | `SplitSheetResult` | `NotFound`, `InvalidPath`, `MalformedFrontmatter`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sheet-split-at-offset`) | Etapa 3 (`ACTIVO`) |
 
 ### 2.2 Eventos Activos (Rust → Frontend)
 
 | Evento | Versión | Payload | Emisor (módulo Rust) | Consumidor (módulo Frontend) | Etapa |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| *(ninguno activo aún)* | — | — | — | — | — |
+| `fs://workspace-delta` (`WorkspaceDeltaEvent`) | `v1` | `WorkspaceDeltaEvent { snapshot, changed_paths }` | `services/workspace_watcher.rs` → `commands/workspace.rs` | `src/bridge/clioBridge.ts` → `src/store/workspaceStore.ts` | Etapa 1 (`ACTIVO`) |
+| `fs://conflict-resolved` (`ConflictResolvedEvent`) | `v1` | `ConflictResolvedEvent { original_rel_path, conflict_rel_path, conflict_file_name }` | `commands/workspace.rs` (`sheet_save`) | `src/bridge/clioBridge.ts` → `src/store/editorStore.ts` | Etapa 2 (`ACTIVO`) |
 
 ---
 
@@ -42,19 +59,6 @@
 
 | Etapa | Tipo | Identificador previsto | Propósito conceptual |
 | :--- | :--- | :--- | :--- |
-| Etapa 1 | Comando (`v1`) | `sheet_read_preview(rel_path: String) -> Result<SheetPreview, AppError>` | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 1 | Comando (`v1`) | `fs_create_folder(parent_rel_path: String, name: String) -> Result<WorkspaceSnapshot, AppError>` | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 1 | Comando (`v1`) | `fs_create_sheet(parent_rel_path: String, name: String) -> Result<CreateSheetResult, AppError>` | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 1 | Comando (`v1`) | `fs_rename_item(rel_path: String, new_name: String) -> Result<RenameItemResult, AppError>` | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 1 | Comando (`v1`) | `fs_trash_item(rel_path: String) -> Result<WorkspaceSnapshot, AppError>` | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 1 | Evento (`v1`) | `fs://workspace-delta` (`WorkspaceDeltaEvent`) | Diseñado en `docs/specs/etapa-1/plan.md §3.1`. |
-| Etapa 2 | Comando | `sheet_read` | Lee una hoja `.md` devolviendo metadatos YAML separados, cuerpo Markdown limpio y `diskHash`. |
-| Etapa 2 | Comando | `sheet_save` | Escritura atómica durable de cuerpo Markdown conservando YAML, con validación optimista de `expectedHash`. |
-| Etapa 2 | Evento | `fs://conflict-resolved` | Informa la creación no destructiva de una hoja gemela de conflicto ante edición externa concurrente. |
-| Etapa 3 | Comando | `folder_set_order` | Persiste atómicamente el orden manual en `.order.json` tras arrastrar hojas o carpetas. |
-| Etapa 3 | Comando | `sheets_read_batch` | Carga coordinada de múltiples hojas para el Modo *Glue*. |
-| Etapa 3 | Comando | `sheet_split_at_offset` | Divide una hoja en la posición del cursor creando un nuevo archivo `.md` consecutivo en `.order.json`. |
-| Etapa 3 | Comando | `index_query_filter` | Evalúa filtros inteligentes (etiquetas, metas, fechas, búsqueda) sobre `WorkspaceIndex`. |
 | Etapa 4 | Comando | `sheet_update_meta` | Actualiza únicamente el bloque YAML (`goal`, `keywords`, `synopsis`, `status`, `.bib`) sin tocar el cuerpo. |
 | Etapa 4 | Comando | `snapshot_take` | Congela una instantánea manual o diaria en `.clio/snapshots/`. |
 | Etapa 4 | Comando | `snapshot_diff` | Calcula diferencias línea/palabra en Rust vía `similar` entre una instantánea y el estado actual. |

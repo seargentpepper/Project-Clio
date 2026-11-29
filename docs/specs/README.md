@@ -21,9 +21,9 @@ Cada etapa o incremento crea su propia carpeta:
 | Etapa | Carpeta | `spec.md` (Fase 2–3) | `plan.md` (Fase 4) | `tasks.md` (Fase 5) | Estado |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Etapa 0 — Cascarón Interactivo + Preferencias + Idiomas | `etapa-0/` | [spec.md](etapa-0/spec.md) ✅ | [plan.md](etapa-0/plan.md) ✅ | [tasks.md](etapa-0/tasks.md) ✅ | ✅ Completada ([iteration-0.md](../reports/iteration-0.md)) |
-| Etapa 1 — Carpetas Reales Markdown/YAML + Vigilancia + Índice | `etapa-1/` | [spec.md](etapa-1/spec.md) ✅ | [plan.md](etapa-1/plan.md) ✅ | [tasks.md](etapa-1/tasks.md) ✅ | Fase 6 (Implementación TDD en curso) |
-| Etapa 2 — Lienzo Híbrido `CodeMirror 6` | `etapa-2/` | Pendiente | Pendiente | Pendiente | Sin iniciar |
-| Etapa 3 — Tres Paneles Ulysses + Filtros + *Glue* | `etapa-3/` | Pendiente | Pendiente | Pendiente | Sin iniciar |
+| Etapa 1 — Carpetas Reales Markdown/YAML + Vigilancia + Índice | `etapa-1/` | [spec.md](etapa-1/spec.md) ✅ | [plan.md](etapa-1/plan.md) ✅ | [tasks.md](etapa-1/tasks.md) ✅ | ✅ Completada ([iteration-1.md](../reports/iteration-1.md)) |
+| Etapa 2 — Lienzo Híbrido `CodeMirror 6` | `etapa-2/` | [spec.md](etapa-2/spec.md) ✅ | [plan.md](etapa-2/plan.md) ✅ | [tasks.md](etapa-2/tasks.md) ✅ | ✅ Completada ([iteration-2.md](../reports/iteration-2.md)) |
+| Etapa 3 — Tres Paneles Ulysses + Filtros + *Glue* | `etapa-3/` | [spec.md](etapa-3/spec.md) ✅ | [plan.md](etapa-3/plan.md) ✅ | [tasks.md](etapa-3/tasks.md) ✅ | ✅ Completada ([iteration-3.md](../reports/iteration-3.md)) |
 | Etapa 4 — Inspector + *Corkboard* + *Split View* + *Snapshots* | `etapa-4/` | Pendiente | Pendiente | Pendiente | Sin iniciar |
 | Etapa 5 — Motor Editorial (`Typst` + `Pandoc`) + Popover | `etapa-5/` | Pendiente | Pendiente | Pendiente | Sin iniciar |
 | Etapa 6 — Ortografía + Respaldos + Migrador NEO + Cierre | `etapa-6/` | Pendiente | Pendiente | Pendiente | Sin iniciar |

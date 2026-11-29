@@ -44,6 +44,27 @@ pub struct PanelLayoutState {
     pub inspector_open: bool,
     pub concentration_mode: bool,
     pub previous_panels: Option<PreviousPanels>,
+    #[serde(default)]
+    pub library_width: Option<u16>,
+    #[serde(default)]
+    pub sheet_list_width: Option<u16>,
+}
+
+impl PanelLayoutState {
+    pub const MIN_LIBRARY_WIDTH: u16 = 180;
+    pub const MAX_LIBRARY_WIDTH: u16 = 360;
+    pub const MIN_SHEET_LIST_WIDTH: u16 = 220;
+    pub const MAX_SHEET_LIST_WIDTH: u16 = 420;
+
+    pub fn clamp_widths(&mut self) {
+        if let Some(w) = self.library_width {
+            self.library_width = Some(w.clamp(Self::MIN_LIBRARY_WIDTH, Self::MAX_LIBRARY_WIDTH));
+        }
+        if let Some(w) = self.sheet_list_width {
+            self.sheet_list_width =
+                Some(w.clamp(Self::MIN_SHEET_LIST_WIDTH, Self::MAX_SHEET_LIST_WIDTH));
+        }
+    }
 }
 
 impl Default for PanelLayoutState {
@@ -54,6 +75,56 @@ impl Default for PanelLayoutState {
             inspector_open: false,
             concentration_mode: false,
             previous_panels: None,
+            library_width: None,
+            sheet_list_width: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PageWidth {
+    #[default]
+    Regular,
+    Wide,
+    Wider,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum FocusMode {
+    #[default]
+    Off,
+    Paragraph,
+    Sentence,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct EditorSettings {
+    #[serde(default)]
+    pub page_width: PageWidth,
+    #[serde(default)]
+    pub typewriter_mode: bool,
+    #[serde(default)]
+    pub focus_mode: FocusMode,
+    #[serde(default = "default_true")]
+    pub smart_typography: bool,
+    #[serde(default)]
+    pub vim_mode: bool,
+}
+
+impl Default for EditorSettings {
+    fn default() -> Self {
+        Self {
+            page_width: PageWidth::Regular,
+            typewriter_mode: false,
+            focus_mode: FocusMode::Off,
+            smart_typography: true,
+            vim_mode: false,
         }
     }
 }
@@ -68,6 +139,8 @@ pub struct UserSettings {
     pub last_workspace_path: Option<String>,
     #[serde(default)]
     pub recent_workspaces: Vec<String>,
+    #[serde(default)]
+    pub editor: EditorSettings,
 }
 
 impl UserSettings {
@@ -79,6 +152,7 @@ impl UserSettings {
             layout: PanelLayoutState::default(),
             last_workspace_path: None,
             recent_workspaces: Vec::new(),
+            editor: EditorSettings::default(),
         }
     }
 }
@@ -90,6 +164,8 @@ pub struct SettingsPatch {
     pub layout: Option<PanelLayoutState>,
     #[serde(default)]
     pub last_workspace_path: Option<String>,
+    #[serde(default)]
+    pub editor: Option<EditorSettings>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]

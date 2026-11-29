@@ -66,7 +66,8 @@ Antes de planificar o implementar cualquier tarea, el agente debe consultar y ma
 - **Backend objetivo (`clio/src-tauri/`):** Tauri v2 + Rust, `tauri-specta` + `specta` (autogeneración de tipos TS), `tokio`, `serde`, `notify`, `pulldown-cmark`, `serde_yml`, `dashmap`, `rusqlite`, `typst`, `hayagriva`, `epub-builder`, `spellbook`.
 - **Frontend objetivo (`clio/src/`):** Vite + TypeScript + **React 19** + Tailwind CSS v4 (tokens propios anti-slop según `UI-Skills.md`) + primitivas accesibles (`shadcn/ui` customizado / Radix / Base UI) + `sonner` + `cmdk` + `lucide-react` + CodeMirror 6 (`@codemirror/*`, `@lezer/markdown`).
 - **Comandos de verificación previstos (Fase 7):**
-  - Backend Rust: `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `cargo audit`.
+  - Backend Rust: `cargo test --manifest-path clio/src-tauri/Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `cargo audit`.
+    - **Regla estricta de pruebas Rust:** Para ejecutar pruebas de Rust (en cualquier fase, incluyendo TDD), usa **SIEMPRE** el comando exacto `cargo test --manifest-path clio/src-tauri/Cargo.toml`. Nunca agregues `--lib`, `--workspace` ni filtros por nombre de test.
   - Frontend Web: `npm test` (Vitest), `npm run typecheck`, `npm run lint`, `npm audit`.
   - Integración / E2E: Playwright + `tauri-driver` y scripts de auditoría transversal (`check-ipc`, `check-capabilities`, `check-unsafe`, `check-async-blocking`, `check-todos`).
 
@@ -75,6 +76,7 @@ Antes de planificar o implementar cualquier tarea, el agente debe consultar y ma
 ## 5. Convenciones y límites operativos
 
 - **Prohibido tocar `neo/` como base de desarrollo:** Nunca mezclar código nuevo de Clio dentro de `neo/`.
+- **Prohibido alterar el comando de pruebas Rust:** Ejecutar pruebas de Rust **siempre** con `cargo test --manifest-path clio/src-tauri/Cargo.toml` (sin `--lib`, `--workspace` ni filtros por nombre de test).
 - **Prohibido `unwrap()`, `expect()` o `panic!()` en comandos IPC de Rust.**
 - **Prohibido llamar `invoke()` fuera del cliente tipado `src/ipc/` (o `src/bridge/`).**
 - **Prohibido omitir el registro de deuda:** Cualquier `TODO`, `FIXME` o suposición `[SUPOSICIÓN — verificar]` debe registrarse en `docs/debt-register.md`.

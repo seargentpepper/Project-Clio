@@ -120,7 +120,10 @@ mod tests {
             ".tmp.driveupload",
             ".order.json",
         ] {
-            assert!(should_ignore_file_name(file), "file '{file}' must be ignored");
+            assert!(
+                should_ignore_file_name(file),
+                "file '{file}' must be ignored"
+            );
         }
 
         assert!(is_markdown_file(Path::new("escena-1.md")));

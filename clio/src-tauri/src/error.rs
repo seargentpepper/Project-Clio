@@ -72,6 +72,17 @@ impl AppError {
         }
     }
 
+    pub fn trash_failed(detail: impl Into<String>) -> Self {
+        Self {
+            code: "IO_TRASH_FAILED".to_string(),
+            category: ErrorCategory::Io,
+            message: detail.into(),
+            user_key: "Could not move item to Trash — original file was preserved intact"
+                .to_string(),
+            recoverable: true,
+        }
+    }
+
     pub fn cloud_placeholder(detail: impl Into<String>) -> Self {
         Self {
             code: "SYNC_CLOUD_PLACEHOLDER".to_string(),
@@ -88,6 +99,16 @@ impl AppError {
             category: ErrorCategory::Metadata,
             message: detail.into(),
             user_key: "YAML metadata header is malformed — file preserved intact".to_string(),
+            recoverable: true,
+        }
+    }
+
+    pub fn concurrent_conflict(detail: impl Into<String>) -> Self {
+        Self {
+            code: "SYNC_CONFLICT_DETECTED".to_string(),
+            category: ErrorCategory::Sync,
+            message: detail.into(),
+            user_key: "External edit detected — conflicting copy saved alongside".to_string(),
             recoverable: true,
         }
     }

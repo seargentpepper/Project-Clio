@@ -41,6 +41,7 @@ impl SettingsStore {
     fn normalize(mut settings: UserSettings) -> UserSettings {
         settings.schema_version = 1;
         settings.ui_language = resolve_supported_locale(&settings.ui_language);
+        settings.layout.clamp_widths();
         settings
     }
 
@@ -101,7 +102,8 @@ impl SettingsStore {
         if let Some(raw_lang) = patch.ui_language {
             next.ui_language = validate_bcp47_code(&raw_lang)?;
         }
-        if let Some(layout) = patch.layout {
+        if let Some(mut layout) = patch.layout {
+            layout.clamp_widths();
             next.layout = layout;
         }
         if let Some(ws_path) = patch.last_workspace_path {
@@ -109,6 +111,9 @@ impl SettingsStore {
             next.recent_workspaces.retain(|p| p != &ws_path);
             next.recent_workspaces.insert(0, ws_path);
             next.recent_workspaces.truncate(10);
+        }
+        if let Some(editor) = patch.editor {
+            next.editor = editor;
         }
         next.schema_version = 1;
 
@@ -188,5 +193,91 @@ mod tests {
         assert_eq!(loaded_bak.settings.theme, ThemeMode::Night);
         assert_eq!(loaded_bak.settings.ui_language, "es");
         assert!(loaded_bak.recovered_from_corrupt_config);
+    }
+
+    #[test]
+    fn settings_store_deserializes_legacy_stage1_without_editor_field() {
+        use crate::models::settings::{EditorSettings, FocusMode, PageWidth};
+
+        let dir = tempdir().expect("tempdir");
+        let store = SettingsStore::new(dir.path());
+        let legacy_json = r#"{
+            "schema_version": 1,
+            "theme": "paper",
+            "ui_language": "es",
+            "layout": {
+                "library_open": true,
+                "sheet_list_open": true,
+                "inspector_open": false,
+                "concentration_mode": false,
+                "previous_panels": null
+            },
+            "last_workspace_path": "/demo/novela",
+            "recent_workspaces": ["/demo/novela"]
+        }"#;
+        fs::write(store.settings_path(), legacy_json).expect("seed legacy stage1 json");
+
+        let loaded = store.load_or_recover();
+        assert!(!loaded.recovered_from_corrupt_config);
+        assert_eq!(loaded.settings.theme, ThemeMode::Paper);
+        assert_eq!(loaded.settings.editor.page_width, PageWidth::Regular);
+        assert!(!loaded.settings.editor.typewriter_mode);
+        assert_eq!(loaded.settings.editor.focus_mode, FocusMode::Off);
+        assert!(loaded.settings.editor.smart_typography);
+        assert!(!loaded.settings.editor.vim_mode);
+
+        let updated = store
+            .apply_patch(SettingsPatch {
+                editor: Some(EditorSettings {
+                    page_width: PageWidth::Wide,
+                    typewriter_mode: true,
+                    focus_mode: FocusMode::Paragraph,
+                    smart_typography: true,
+                    vim_mode: true,
+                }),
+                ..Default::default()
+            })
+            .expect("apply editor patch");
+        assert_eq!(updated.editor.page_width, PageWidth::Wide);
+        assert!(updated.editor.typewriter_mode);
+        assert_eq!(updated.editor.focus_mode, FocusMode::Paragraph);
+        assert!(updated.editor.vim_mode);
+
+        let reloaded = SettingsStore::new(dir.path()).load_or_recover();
+        assert_eq!(reloaded.settings.editor, updated.editor);
+
+        let conflict_err = AppError::concurrent_conflict("hash mismatch");
+        assert_eq!(conflict_err.code, "SYNC_CONFLICT_DETECTED");
+        assert!(conflict_err.recoverable);
+    }
+
+    #[test]
+    fn settings_panel_widths_roundtrip_and_clamp() {
+        use crate::models::settings::PanelLayoutState;
+
+        let dir = tempdir().expect("tempdir");
+        let store = SettingsStore::new(dir.path());
+
+        let updated = store
+            .apply_patch(SettingsPatch {
+                layout: Some(PanelLayoutState {
+                    library_open: true,
+                    sheet_list_open: true,
+                    inspector_open: false,
+                    concentration_mode: false,
+                    previous_panels: None,
+                    library_width: Some(90),
+                    sheet_list_width: Some(900),
+                }),
+                ..Default::default()
+            })
+            .expect("apply layout widths");
+
+        assert_eq!(updated.layout.library_width, Some(180));
+        assert_eq!(updated.layout.sheet_list_width, Some(420));
+
+        let reloaded = SettingsStore::new(dir.path()).load_or_recover();
+        assert_eq!(reloaded.settings.layout.library_width, Some(180));
+        assert_eq!(reloaded.settings.layout.sheet_list_width, Some(420));
     }
 }

@@ -12,3 +12,4 @@ Cada iteración que cierra la **Fase 7** del flujo SDD genera obligatoriamente u
 | Iteración | Etapa asociada | Informe | Estado Gate Fase 7 | Lote `neo/` retirado |
 | :--- | :--- | :--- | :--- | :--- |
 | Iteración 0 | Etapa 0 — Cascarón Interactivo + Preferencias + Idiomas | [iteration-0.md](iteration-0.md) | ✅ Aprobado (`13/13 REQ`) | Lote 0 (`ELIMINADO`) |
+| Iteración 1 | Etapa 1 — Carpetas Reales Markdown/YAML + Vigilancia + Índice | [iteration-1.md](iteration-1.md) | ✅ Aprobado (`12/12 REQ`) | Lote 1 (`ELIMINADO`) |

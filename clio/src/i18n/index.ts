@@ -45,6 +45,25 @@ const WORKBENCH_DEFAULTS: Record<string, Record<string, string>> = {
     'Minimize window': 'Minimizar ventana',
     'Maximize or restore window': 'Maximizar o restaurar ventana',
     'Close window': 'Cerrar ventana',
+    'Open Folder…': 'Abrir carpeta…',
+    'New Folder': 'Nueva carpeta',
+    'New Sheet': 'Nueva hoja',
+    Rename: 'Renombrar',
+    'Move to Trash': 'Mover a la papelera',
+    'Select a folder from your computer to begin writing':
+      'Elige cualquier carpeta con archivos Markdown de tu equipo para comenzar',
+    'No sheets in this folder': 'No hay hojas en esta carpeta',
+    'This file is stored in the cloud and not yet downloaded locally':
+      'Este archivo está en la nube y aún no se ha descargado localmente',
+    'YAML metadata header is malformed — file preserved intact':
+      'La cabecera YAML tiene errores de formato; el archivo se conserva intacto',
+    'An item with that name already exists': 'Ya existe un elemento con ese nombre',
+    'Could not move item to Trash — original file was preserved intact':
+      'No se pudo mover a la papelera; el archivo original permanece intacto',
+    'Requested file or folder was not found': 'No se encontró el archivo o carpeta solicitado',
+    Keywords: 'Etiquetas',
+    Status: 'Estado',
+    Folders: 'Carpetas',
   },
   fr: {
     Library: 'Bibliothèque',

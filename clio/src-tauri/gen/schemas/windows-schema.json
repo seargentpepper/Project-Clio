@@ -183,10 +183,106 @@
           "markdownDescription": "Enables the app_bootstrap command without any pre-configured scope."
         },
         {
+          "description": "Enables the filters_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-filters-list",
+          "markdownDescription": "Enables the filters_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the filters_save_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-filters-save-all",
+          "markdownDescription": "Enables the filters_save_all command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the folder_set_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-folder-set-order",
+          "markdownDescription": "Enables the folder_set_order command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_create_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-create-folder",
+          "markdownDescription": "Enables the fs_create_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_create_sheet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-create-sheet",
+          "markdownDescription": "Enables the fs_create_sheet command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_move_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-move-item",
+          "markdownDescription": "Enables the fs_move_item command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_rename_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-rename-item",
+          "markdownDescription": "Enables the fs_rename_item command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_trash_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-trash-item",
+          "markdownDescription": "Enables the fs_trash_item command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the index_query_filter command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-index-query-filter",
+          "markdownDescription": "Enables the index_query_filter command without any pre-configured scope."
+        },
+        {
           "description": "Enables the settings_update command without any pre-configured scope.",
           "type": "string",
           "const": "allow-settings-update",
           "markdownDescription": "Enables the settings_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sheet_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sheet-read",
+          "markdownDescription": "Enables the sheet_read command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sheet_read_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sheet-read-preview",
+          "markdownDescription": "Enables the sheet_read_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sheet_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sheet-save",
+          "markdownDescription": "Enables the sheet_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sheet_split_at_offset command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sheet-split-at-offset",
+          "markdownDescription": "Enables the sheet_split_at_offset command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sheets_read_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sheets-read-batch",
+          "markdownDescription": "Enables the sheets_read_batch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sort_rule_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sort-rule-set",
+          "markdownDescription": "Enables the sort_rule_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sort_rules_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sort-rules-get",
+          "markdownDescription": "Enables the sort_rules_get command without any pre-configured scope."
         },
         {
           "description": "Enables the workspace_open command without any pre-configured scope.",
@@ -201,10 +297,106 @@
           "markdownDescription": "Denies the app_bootstrap command without any pre-configured scope."
         },
         {
+          "description": "Denies the filters_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-filters-list",
+          "markdownDescription": "Denies the filters_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the filters_save_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-filters-save-all",
+          "markdownDescription": "Denies the filters_save_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the folder_set_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-folder-set-order",
+          "markdownDescription": "Denies the folder_set_order command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_create_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-create-folder",
+          "markdownDescription": "Denies the fs_create_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_create_sheet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-create-sheet",
+          "markdownDescription": "Denies the fs_create_sheet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_move_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-move-item",
+          "markdownDescription": "Denies the fs_move_item command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_rename_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-rename-item",
+          "markdownDescription": "Denies the fs_rename_item command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_trash_item command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-trash-item",
+          "markdownDescription": "Denies the fs_trash_item command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the index_query_filter command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-index-query-filter",
+          "markdownDescription": "Denies the index_query_filter command without any pre-configured scope."
+        },
+        {
           "description": "Denies the settings_update command without any pre-configured scope.",
           "type": "string",
           "const": "deny-settings-update",
           "markdownDescription": "Denies the settings_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sheet_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sheet-read",
+          "markdownDescription": "Denies the sheet_read command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sheet_read_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sheet-read-preview",
+          "markdownDescription": "Denies the sheet_read_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sheet_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sheet-save",
+          "markdownDescription": "Denies the sheet_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sheet_split_at_offset command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sheet-split-at-offset",
+          "markdownDescription": "Denies the sheet_split_at_offset command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sheets_read_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sheets-read-batch",
+          "markdownDescription": "Denies the sheets_read_batch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sort_rule_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sort-rule-set",
+          "markdownDescription": "Denies the sort_rule_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sort_rules_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sort-rules-get",
+          "markdownDescription": "Denies the sort_rules_get command without any pre-configured scope."
         },
         {
           "description": "Denies the workspace_open command without any pre-configured scope.",

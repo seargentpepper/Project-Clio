@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sheets-read-batch"
+description = "Enables the sheets_read_batch command without any pre-configured scope."
+commands.allow = ["sheets_read_batch"]
+
+[[permission]]
+identifier = "deny-sheets-read-batch"
+description = "Denies the sheets_read_batch command without any pre-configured scope."
+commands.deny = ["sheets_read_batch"]

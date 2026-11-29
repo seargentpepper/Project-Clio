@@ -38,9 +38,7 @@ pub fn validate_single_segment_name(raw: &str) -> Result<String, AppError> {
         .unwrap_or(trimmed)
         .to_ascii_uppercase();
     if WINDOWS_RESERVED_NAMES.contains(&stem.as_str()) {
-        return Err(AppError::invalid_path(format!(
-            "Reserved OS name '{raw}'"
-        )));
+        return Err(AppError::invalid_path(format!("Reserved OS name '{raw}'")));
     }
     Ok(trimmed.to_string())
 }

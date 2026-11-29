@@ -27,6 +27,16 @@ impl WriteFingerprintRegistry {
         out
     }
 
+    pub fn hash_hex(bytes: &[u8]) -> String {
+        let digest = Self::hash_bytes(bytes);
+        let mut out = String::with_capacity(64);
+        for b in digest {
+            use std::fmt::Write as _;
+            let _ = write!(&mut out, "{b:02x}");
+        }
+        out
+    }
+
     pub fn record_write(&self, abs_path: PathBuf, content_bytes: Option<&[u8]>) {
         let key = normalize_key(&abs_path);
         let sha256 = content_bytes.map(Self::hash_bytes);

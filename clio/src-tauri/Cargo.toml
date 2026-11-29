@@ -28,6 +28,7 @@ notify-debouncer-full = "0.5"
 pulldown-cmark = "0.13"
 unicode-segmentation = "1"
 sha2 = "0.10"
+chrono = "0.4"
 trash = "5"
 walkdir = "2"
 specta = { version = "=2.0.0-rc.22", features = ["derive", "export"] }
