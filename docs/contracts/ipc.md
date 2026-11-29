@@ -43,6 +43,28 @@
 | `filters_save_all` | `v1` | `filters: Vec<SavedSmartFilter>` | `SavedFiltersPayload` | `NotFound`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-filters-save-all`) | Etapa 3 (`ACTIVO`) |
 | `sheets_read_batch` | `v1` | `rel_paths: Vec<String>` | `Vec<BatchSheetItem>` | `NotFound`, `Internal` | `default` (`allow-sheets-read-batch`) | Etapa 3 (`ACTIVO`) |
 | `sheet_split_at_offset` | `v1` | `rel_path: String, markdown_before: String, markdown_after: String, expected_hash: String` | `SplitSheetResult` | `NotFound`, `InvalidPath`, `MalformedFrontmatter`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sheet-split-at-offset`) | Etapa 3 (`ACTIVO`) |
+| `sheet_update_meta` | `v1` | `rel_path: String, patch: SheetMetaPatch` | `UpdateMetaResult` | `NotFound`, `InvalidPath`, `MalformedFrontmatter`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sheet-update-meta`) | Etapa 4 (`ACTIVO`) |
+| `daily_counts_get` | `v1` | *(ninguno)* | `DailyCountsPayload` | `NotFound`, `Internal` | `default` (`allow-daily-counts-get`) | Etapa 4 (`ACTIVO`) |
+| `sheet_notes_get` | `v1` | `rel_path: String` | `String` | `NotFound`, `InvalidPath`, `Internal` | `default` (`allow-sheet-notes-get`) | Etapa 4 (`ACTIVO`) |
+| `sheet_notes_save` | `v1` | `rel_path: String, notes: String` | `String` | `NotFound`, `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-sheet-notes-save`) | Etapa 4 (`ACTIVO`) |
+| `snapshot_list` | `v1` | `rel_path: String` | `Vec<SnapshotEntry>` | `NotFound`, `InvalidPath`, `Internal` | `default` (`allow-snapshot-list`) | Etapa 4 (`ACTIVO`) |
+| `snapshot_take` | `v1` | `rel_path: String, kind: SnapshotKind, label: Option<String>` | `SnapshotEntry` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-snapshot-take`) | Etapa 4 (`ACTIVO`) |
+| `snapshot_diff` | `v1` | `rel_path: String, snapshot_id: String` | `SnapshotDiffResult` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `Internal` | `default` (`allow-snapshot-diff`) | Etapa 4 (`ACTIVO`) |
+| `snapshot_restore` | `v1` | `rel_path: String, snapshot_id: String` | `RestoreSnapshotResult` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-snapshot-restore`) | Etapa 4 (`ACTIVO`) |
+| `darlings_list` | `v1` | *(ninguno)* | `DarlingsPayload` | `NotFound`, `Internal` | `default` (`allow-darlings-list`) | Etapa 4 (`ACTIVO`) |
+| `darling_stash` | `v1` | `source_rel_path: String, markdown: String` | `DarlingEntry` | `NotFound`, `InvalidPath`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-darling-stash`) | Etapa 4 (`ACTIVO`) |
+| `darling_delete` | `v1` | `id: String` | `DarlingsPayload` | `NotFound`, `PermissionDenied`, `AtomicWriteFailed`, `Internal` | `default` (`allow-darling-delete`) | Etapa 4 (`ACTIVO`) |
+| `export_render_preview` | `v1` | `request: ExportRequest` | `ExportPreviewResult` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `ExportTemplateNotFound`, `ExportCompileFailed`, `Internal` | `default` (`allow-export-render-preview`) | Etapa 5 (`ACTIVO`) |
+| `export_write_file` | `v1` | `request: ExportRequest, output_path: String` | `ExportWriteResult` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `PermissionDenied`, `AtomicWriteFailed`, `ExportTemplateNotFound`, `ExportCompileFailed`, `Internal` | `default` (`allow-export-write-file`, `dialog:allow-save`) | Etapa 5 (`ACTIVO`) |
+| `spell_check_sheet` | `v1` | `rel_path: String, lang: Option<String>` | `SpellCheckResult` | `NotFound`, `InvalidPath`, `CloudPlaceholder`, `Internal` | `default` (`allow-spell-check-sheet`) | Etapa 6 (`ACTIVO`) |
+| `spell_suggest` | `v1` | `word: String, lang: Option<String>` | `Vec<String>` | `Internal` | `default` (`allow-spell-suggest`) | Etapa 6 (`ACTIVO`) |
+| `spell_learn` | `v1` | `word: String` | `Vec<String>` | `InvalidPath`, `AtomicWriteFailed`, `Internal` | `default` (`allow-spell-learn`) | Etapa 6 (`ACTIVO`) |
+| `spell_list_languages` | `v1` | *(ninguno)* | `Vec<SpellLanguageInfo>` | `Internal` | `default` (`allow-spell-list-languages`) | Etapa 6 (`ACTIVO`) |
+| `backup_create_now` | `v1` | *(ninguno)* | `BackupResult` | `NotFound`, `AtomicWriteFailed`, `Internal` | `default` (`allow-backup-create-now`) | Etapa 6 (`ACTIVO`) |
+| `backup_run_daily` | `v1` | *(ninguno)* | `Option<BackupResult>` | `NotFound`, `AtomicWriteFailed`, `Internal` | `default` (`allow-backup-run-daily`) | Etapa 6 (`ACTIVO`) |
+| `backup_list` | `v1` | *(ninguno)* | `Vec<BackupEntry>` | `NotFound`, `Internal` | `default` (`allow-backup-list`) | Etapa 6 (`ACTIVO`) |
+| `import_neo_library` | `v1` | `source_neo_dir: String, target_clio_dir: String` | `ImportResult` | `NotFound`, `InvalidPath`, `AtomicWriteFailed`, `Internal` | `default` (`allow-import-neo-library`, `dialog:allow-open`) | Etapa 6 (`ACTIVO`) |
+| `import_manuscript_files` | `v1` | `source_paths: Vec<String>, target_folder_rel_path: String` | `ImportResult` | `NotFound`, `InvalidPath`, `AtomicWriteFailed`, `Internal` | `default` (`allow-import-manuscript-files`, `dialog:allow-open`) | Etapa 6 (`ACTIVO`) |
 
 ### 2.2 Eventos Activos (Rust → Frontend)
 
@@ -50,22 +72,11 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `fs://workspace-delta` (`WorkspaceDeltaEvent`) | `v1` | `WorkspaceDeltaEvent { snapshot, changed_paths }` | `services/workspace_watcher.rs` → `commands/workspace.rs` | `src/bridge/clioBridge.ts` → `src/store/workspaceStore.ts` | Etapa 1 (`ACTIVO`) |
 | `fs://conflict-resolved` (`ConflictResolvedEvent`) | `v1` | `ConflictResolvedEvent { original_rel_path, conflict_rel_path, conflict_file_name }` | `commands/workspace.rs` (`sheet_save`) | `src/bridge/clioBridge.ts` → `src/store/editorStore.ts` | Etapa 2 (`ACTIVO`) |
+| `export://progress` (`ExportProgressEvent`) | `v1` | `ExportProgressEvent { stage, percent, detail }` | `services/export/mod.rs` → `commands/export.rs` | `src/bridge/clioBridge.ts` → `src/store/exportStore.ts` | Etapa 5 (`ACTIVO`) |
+| `import://progress` (`ImportProgressEvent`) | `v1` | `ImportProgressEvent { stage, percent, detail }` | `services/import_service.rs` → `commands/import.rs` | `src/bridge/clioBridge.ts` → `src/store/workspaceStore.ts` | Etapa 6 (`ACTIVO`) |
 
 ---
 
 ## 3. Catálogo de Contratos Planificados (Referencia desde `Clio.md`)
 
-> **Importante:** Las entradas siguientes **no son contratos activos**. Pasan a la Sección 2 únicamente cuando superan la Fase 4 (`plan.md`) de su etapa correspondiente con firmas definitivas.
-
-| Etapa | Tipo | Identificador previsto | Propósito conceptual |
-| :--- | :--- | :--- | :--- |
-| Etapa 4 | Comando | `sheet_update_meta` | Actualiza únicamente el bloque YAML (`goal`, `keywords`, `synopsis`, `status`, `.bib`) sin tocar el cuerpo. |
-| Etapa 4 | Comando | `snapshot_take` | Congela una instantánea manual o diaria en `.clio/snapshots/`. |
-| Etapa 4 | Comando | `snapshot_diff` | Calcula diferencias línea/palabra en Rust vía `similar` entre una instantánea y el estado actual. |
-| Etapa 4 | Comando | `darling_stash` | Rescata un pasaje descartado en `.clio/darlings.json` preservando su origen. |
-| Etapa 5 | Comando | `export_render_preview` | Ejecuta `ExportPipeline` en memoria y devuelve vista previa para el Quick Export Popover. |
-| Etapa 5 | Comando | `export_write_file` | Compila y escribe a disco el destino final (`.txt`, `.rtf`, `.md`, `.textbundle`, `.textpack`, `.html`, `.epub`, `.pdf`, `.docx`). |
-| Etapa 5 | Evento | `export://progress` | Progreso de compilación para manuscritos extensos o invocación de Pandoc. |
-| Etapa 6 | Comando | `spell_check_sheet` | Tokeniza cuerpo Markdown y verifica palabras bajo demanda vía `spellbook`. |
-| Etapa 6 | Comando | `spell_suggest` / `spell_learn` | Sugerencias ortográficas y aprendizaje de vocabulario personalizado. |
-| Etapa 6 | Comando | `import_execute` | Importa bibliotecas heredadas de NEO (sin modificar la original) o manuscritos externos. |
+> **Estado:** Todos los contratos planificados de las Etapas 0 a 6 han sido promovidos a **Contratos Activos** en la Sección 2 (`41` comandos `v1` y `4` eventos tipados).

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spell-learn"
+description = "Enables the spell_learn command without any pre-configured scope."
+commands.allow = ["spell_learn"]
+
+[[permission]]
+identifier = "deny-spell-learn"
+description = "Denies the spell_learn command without any pre-configured scope."
+commands.deny = ["spell_learn"]

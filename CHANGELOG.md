@@ -4,6 +4,62 @@ Todos los cambios notables del proyecto, requisitos cubiertos por iteración y r
 
 ---
 
+## [1.0.0-stage6] — 2026-11-29 (Iteración 6 — Etapa 6 Completada y Retiro Definitivo de `neo/`)
+
+### Añadido (`clio/`)
+- **Corrector Ortográfico Nativo Perezoso (`clio/src-tauri/src/services/spell_service.rs`, `commands/spell.rs`):**
+  - Motor Hunspell puro en Rust (`spellbook 0.4`) con carga perezosa (`0 KB` en RAM al arrancar), base integrada `es` y `en` + diccionarios abiertos extraídos `da`, `hu`, `uk` en `clio/src-tauri/resources/dictionaries/` + carga de diccionarios `.aff`/`.dic` del usuario en `<app_config_dir>/dictionaries/`.
+  - Tokenizador consciente de Markdown (ignora bloques de código, código en línea, URLs, emails, citas `[@clave]` y `%%...%%`), offsets UTF-16 exactos para CodeMirror 6 y diccionario personal atómico (`personal-dictionary.txt`) (`REQ-601`–`REQ-603`).
+  - Extensión `spellcheck.ts`, `spellStore.ts` y barra discreta `SpellcheckBar.tsx` activados exclusivamente bajo demanda (`F7` / Paleta de Comandos) con sugerencias clicables reversibles con `Ctrl+Z`, *Ignorar* y *Aprender palabra*.
+- **Respaldos `.zip` Automáticos Diarios y Manuales (`clio/src-tauri/src/services/backup_service.rs`, `commands/backup.rs`):**
+  - Copia diaria silenciosa al abrir un workspace (idempotente por día) y respaldo manual bajo demanda en `.clio/backups/` con escritura atómica, verificación de integridad `ZipArchive`, rotación conservando los últimos **14** archivos y omisión segura de placeholders en la nube anotados en `_left-out-of-this-backup.txt` (`REQ-604`, `REQ-605`).
+- **Migrador No Destructivo de Bibliotecas NEO e Importador Externo (`clio/src-tauri/src/services/import_service.rs`, `commands/import.rs`):**
+  - `import_neo_library` convierte bibliotecas NEO (`book-*`, `book.json`, `chapters/*.html`, notas y `darlings.json`) a carpetas Clio `.md` + YAML + `.order.json` + `.clio/darlings.json` en una carpeta separada sin tocar jamás la biblioteca original (`REQ-606`).
+  - `import_manuscript_files` (`quick-xml`) importa `.docx` (incluyendo estilos localizados de encabezado), `.txt` (UTF-8, UTF-16 LE/BE y Windows-1252) y `.md`, dividiendo automáticamente manuscritos con múltiples capítulos en subcarpetas ordenadas con `.order.json` (`REQ-607`).
+- **Estantería Visual (*Bookshelf Overlay*) y Zoom Independiente (`clio/src/`):**
+  - `coverGenerator.ts` y `BookshelfOverlay.tsx` con portadas deterministas, cambio rápido de proyectos recientes y accesos directos de importación y respaldo (`REQ-608`).
+  - Zoom independiente para texto del editor (`Ctrl/Cmd++`, `Ctrl/Cmd+-`, `Ctrl/Cmd+0`, `--clio-editor-scale`) e interfaz (`--clio-ui-scale`) persistidos en `settings.json` con acotado seguro (`REQ-609`).
+
+### Retirado de `neo/` (Lote 6 — Eliminación Definitiva)
+- Consolidado `THIRD-PARTY-LICENSES.md` (MIT de NEO, diccionarios Hunspell abiertos y fuentes OFL), cerrada `DEBT-002` en `docs/debt-register.md` y **eliminado por completo el directorio `neo/` del repositorio** tras superar Fase 7 Etapa 6 (`docs/reports/iteration-6.md`).
+
+---
+
+## [0.6.0-stage5] — 2026-11-29 (Iteración 5 — Etapa 5 Completada)
+
+### Añadido (`clio/`)
+- **Motor Editorial Local en Rust e IPC (`clio/src-tauri/`):**
+  - 2 nuevos comandos `v1` (`export_render_preview`, `export_write_file`) y evento tipado `export://progress` (`ExportProgressEvent`) sobre `tokio::task::spawn_blocking`, registrados en `tauri-specta`, `build.rs`, `capabilities/default.json` (`dialog:allow-save`, `allow-export-render-preview`, `allow-export-write-file`) y `docs/contracts/ipc.md` (`REQ-508`).
+  - Pipeline modular `services/export/` (`assembler.rs`, `cleaner.rs`, `citations.rs`, `styles.rs`, `compilers.rs`) con soporte completo local y escritura atómica para los 7 formatos: `.txt`, `.md` / `.textbundle` / `.textpack`, `.html` (documento completo y fragmento), `.rtf`, `.epub` (EPUB 3 válido con `mimetype` sin compresión, OPF, TOC y portada opcional), `.pdf` (PDF 1.4 nativo en Rust con tamaños A4/Letter/Legal/Executive/KDP `5×8`–`6×9`, orientación, márgenes, encabezados y numeración) y `.docx` (OpenXML nativo en Rust con uso automático de `pandoc` si está instalado) (`REQ-501`–`REQ-507`).
+  - Limpieza *Markdown XL* (`%%comentarios%%`, `{++notas++}`, separadores `* * *`) preservando bloques de código cercados, más resolución de citas `[@clave]` desde archivos `.bib` del workspace en estilos APA 7, MLA y Chicago con sección **Referencias** y avisos no bloqueantes ante claves faltantes (`REQ-501`, `REQ-502`).
+  - Categoría `ErrorCategory::Export` (`ExportTemplateNotFound`, `ExportCompileFailed`) activada en `error.rs` y `docs/error-taxonomy.md` (`REQ-512`).
+- **Quick Export Popover y Disparadores (`clio/src/`):**
+  - `exportStore.ts` con vaciado previo de editores sucios (hoja única, *Glue* y *Split*), guardia de respuestas obsoletas, exportación por hoja actual o grupo completo, guardado atómico mediante diálogo nativo (`Save File…`) y copia directa al portapapeles (`Copy`) sin abrir aplicaciones externas automáticamente (`REQ-509`–`REQ-511`).
+  - `QuickExportPopover.tsx` con vista previa instantánea aislada en `iframe` (`sandbox=""`), contador de palabras/páginas estimadas, avisos no bloqueantes, 9 estilos editoriales y metadatos opcionales, accesible mediante `Ctrl/Cmd+6`, botón en `TitleBar.tsx` y *Quick Export* en `CommandPalette.tsx` (`REQ-509`, `REQ-510`).
+
+### Retirado de `neo/` (Lote 5 — `docs/neo-retirement.md`)
+- Eliminados tras superar Fase 7 Etapa 5: `neo/print/`, `neo/manuscript.js`, `neo/app/export.js`, `neo/app/print.js`, `neo/scripts/print.test.js`, `neo/scripts/manuscript.test.js` y `neo/scripts/manuscript.e2e.js`.
+
+---
+
+## [0.5.0-stage4] — 2026-11-29 (Iteración 4 — Etapa 4 Completada)
+
+### Añadido (`clio/`)
+- **Backend Rust e IPC de Metadatos, Estadísticas, Notas, *Snapshots* y *Darlings* (`clio/src-tauri/`):**
+  - 11 nuevos comandos `v1` (`sheet_update_meta`, `daily_counts_get`, `sheet_notes_get`, `sheet_notes_save`, `snapshot_list`, `snapshot_take`, `snapshot_diff`, `snapshot_restore`, `darlings_list`, `darling_stash`, `darling_delete`) con crates `similar` y `ulid`, registrados en `tauri-specta`, `build.rs`, `capabilities/default.json` y `docs/contracts/ipc.md`.
+  - Actualización selectiva de cabecera YAML (`patch_yaml_frontmatter`) preservando byte a byte el cuerpo Markdown y campos YAML desconocidos (`REQ-404`).
+  - Nuevos servicios atómicos en `.clio/`: `stats_service.rs` (contabilidad diaria neta sin inflación al leer, `REQ-403`), `notes_service.rs` (notas acopladas por archivo, `REQ-405`), `snapshot_service.rs` (instantáneas manuales, diaria automática previa al primer cambio del día, purga a 30 días preservando manuales, diff vía `similar` y respaldo automático `pre-restore`, `REQ-409`–`REQ-410`) y `darlings_service.rs` (`stash`, `list`, `delete` y recuperación ante corrupción, `REQ-411`–`REQ-412`).
+- **Inspector de 4 Pestañas, Tablero de Corcho, Editor Dividido y *Darlings* (`clio/src/`):**
+  - `InspectorDrawer.tsx` con 4 pestañas (*Metas* con anillo, oraciones, lectura, cascada por carpeta e historial diario; *Propiedades* YAML con chips/estado/sinopsis/`.bib`; *Notas* con bloc acoplado e índice clicable de `%%...%%` y `{++...++}`; *Snapshots* con `SnapshotDiffModal.tsx` sobre `@codemirror/merge`) (`REQ-401`–`REQ-405`, `REQ-409`–`REQ-410`).
+  - `CorkboardView.tsx` en el área central con tarjetas editables sincronizadas a YAML y reordenamiento D&D (`REQ-406`, `REQ-407`).
+  - `SplitEditorPane.tsx` editable en ambos lados con orientación vertical/horizontal (`Ctrl/Cmd+\`) y autoguardado atómico independiente (`REQ-408`).
+  - `DarlingsPane.tsx` lateral sin ocultar el editor con contador en `LibrarySidebar`, extracción reversible (`Ctrl+Z`), reinserción en cursor y comandos en `Ctrl+K` + `Ctrl/Cmd+Shift+K` (`REQ-411`, `REQ-412`).
+
+### Retirado de `neo/` (Lote 4 — `docs/neo-retirement.md`)
+- Eliminados tras superar Fase 7 Etapa 4: `neo/app/cards.js`, `footnotes.js`, `saving.js`, `undo.js` y los 11 tests/E2E legados del Lote 4.
+
+---
+
 ## [0.4.0-stage3] — 2026-11-29 (Iteración 3 — Etapa 3 Completada)
 
 ### Añadido (`clio/`)

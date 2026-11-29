@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-manuscript-files"
+description = "Enables the import_manuscript_files command without any pre-configured scope."
+commands.allow = ["import_manuscript_files"]
+
+[[permission]]
+identifier = "deny-import-manuscript-files"
+description = "Denies the import_manuscript_files command without any pre-configured scope."
+commands.deny = ["import_manuscript_files"]

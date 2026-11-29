@@ -10,7 +10,7 @@ No abras un Issue público. Usa **Security → Report a vulnerability** en GitHu
 
 - Escape de rutas fuera del workspace (`path_guard.rs`).
 - Pérdida o corrupción de texto del autor.
-- Permisos excesivos en `clio/src-tauri/capabilities/`.
+- Permisos excesivos en `src-tauri/capabilities/`.
 - Cualquier bloque `unsafe` no registrado.
 
 ## Divulgación

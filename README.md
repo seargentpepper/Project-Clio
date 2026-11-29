@@ -7,13 +7,13 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.4.0-stage3 (Etapa 3 completada)" src="https://img.shields.io/badge/versión-0.4.0--stage3%20(Etapa%203%20completada)-green?style=flat-square">
+  <img alt="Versión 1.0.0 — Etapas 0 a 6 Completadas" src="https://img.shields.io/badge/versión-1.0.0%20(Etapas%200--6%20completadas)-brightgreen?style=flat-square">
   <img alt="Tauri v2 + Rust" src="https://img.shields.io/badge/Tauri%20v2%20%2B%20Rust-Native%20Desktop-b7410e?style=flat-square">
   <img alt="Sin Electron, sin nube" src="https://img.shields.io/badge/Diferenciador-Sin%20Electron%20%C2%B7%20Sin%20nube-fff100?style=flat-square&labelColor=1e1e1e">
   <img alt="Frontend React 19" src="https://img.shields.io/badge/Frontend-React%2019-blue?style=flat-square">
 </p>
 
-> **Nota:** el proyecto está en desarrollo activo (pre-alfa). Las **Etapas 0, 1, 2 y 3 están completadas**: cuenta con ventana nativa Tauri v2, gestión de carpetas reales `.md` + YAML con vigilancia en tiempo real, editor híbrido `CodeMirror 6`, columnas redimensionables, lista virtualizada, Drag & Drop + seriación por carpeta, filtros inteligentes persistentes y Modo *Glue* con *Split at Cursor*. Aún no hay instalador publicado. Landing page: [index.html](./index.html).
+> **Estado del proyecto:** **Etapas 0 a 6 completadas (`v1.0.0-stage6`) y carpeta legada `neo/` retirada al 100%.** Estudio nativo Tauri v2 + Rust con carpetas reales `.md` + YAML, editor híbrido `CodeMirror 6`, 3 paneles redimensionables, lista virtualizada, Drag & Drop + seriación, filtros inteligentes, Modo *Glue*, Inspector de 4 pestañas, Tablero de Corcho, Editor Dividido, *Snapshots* diferenciales, *Darlings*, motor editorial local con `Quick Export Popover` (`Ctrl/Cmd+6`) para 7 formatos + citas `.bib`, corrector ortográfico nativo bajo demanda (`F7` sobre `spellbook`), respaldos `.zip` diarios rotativos, migrador no destructivo de NEO + importador `.docx`/`.txt`/`.md`, estantería visual (*Bookshelf*) y zoom independiente. Landing page estática: [docs/landing.html](./docs/landing.html).
 
 ---
 
@@ -30,7 +30,7 @@ Quien escribe un libro largo o una tesis choca rápido con tres problemas:
 - **Cero pérdida de palabras:** escrituras atómicas (`NamedTempFile` + `sync_all`), rotación `.bak` y resolución no destructiva de conflictos.
 - **Arquitectura nativa sin Electron:** Tauri v2 + Rust para disco, índice y exportación; React 19 solo pinta la interfaz.
 
-La fórmula de diseño es **94% Ulysses + 3% Scrivener + 3% Esencia NEO**. El detalle está en [Clio.md](./Clio.md).
+ El detalle está en [Clio.md](./Clio.md).
 
 ### Perfiles de usuario ideal
 
@@ -79,32 +79,32 @@ Las etapas 0, 1 y 2 están cerradas y verificadas; la Etapa 3 está en curso (ve
 
 Esta sección resume los invariantes técnicos del código para que cualquier desarrollador o agente LLM entienda dónde vive cada responsabilidad sin recorrer todo el repositorio a ciegas.
 
-### A. Modelo de datos y persistencia (`clio/src-tauri/src/services/settings_store.rs`, `workspace_service.rs`)
+### A. Modelo de datos y persistencia (`src-tauri/src/services/settings_store.rs`, `workspace_service.rs`)
 
 1. La fuente de verdad del texto es el disco; Rust posee el índice y el frontend solo refleja estado (ver [docs/contracts/state.md](./docs/contracts/state.md)).
 2. `SettingsStore` escribe con archivo temporal + `sync_all` y rota un `.bak`; ante configuración ausente o corrupta recupera sin error visible.
 3. `write_fingerprints.rs` registra huellas SHA-256 de las escrituras propias para distinguirlas de cambios externos.
 4. **Por qué importa:** un corte de energía durante el guardado nunca deja el manuscrito en un estado intermedio.
 
-### B. Puente IPC tipado (`clio/src-tauri/src/commands/`, `clio/src/ipc/bindings.ts`, `clio/src/bridge/clioBridge.ts`)
+### B. Puente IPC tipado (`src-tauri/src/commands/`, `src/ipc/bindings.ts`, `src/bridge/clioBridge.ts`)
 
-1. Hay 10 comandos IPC activos (`app_bootstrap`, `settings_update`, `workspace_open`, `fs_create_folder`, `fs_create_sheet`, `fs_rename_item`, `fs_trash_item`, `sheet_read_preview`, `sheet_read`, `sheet_save`) y 2 eventos (`fs://workspace-delta`, `fs://conflict-resolved`); el contrato único vive en [docs/contracts/ipc.md](./docs/contracts/ipc.md).
+1. Hay 41 comandos IPC activos (`v1`) y 4 eventos tipados (`fs://workspace-delta`, `fs://conflict-resolved`, `export://progress`, `import://progress`); el contrato único vive en [docs/contracts/ipc.md](./docs/contracts/ipc.md).
 2. `tauri-specta` autogenera `bindings.ts`; ningún componente llama `invoke()` directamente.
 3. Todo error cruza como `AppError` serializable ([docs/error-taxonomy.md](./docs/error-taxonomy.md)); está prohibido `unwrap()`, `expect()` y `panic!()` en comandos.
 4. **Por qué importa:** los tipos TypeScript no pueden divergir del backend Rust, y un fallo nunca cierra la ventana.
 
-### C. Motores internos (`clio/src-tauri/src/services/`)
+### C. Motores internos (`src-tauri/src/services/`)
 
 1. `markdown_parser.rs` (`pulldown-cmark` + `serde_yml`) separa frontmatter y cuerpo.
 2. `order_resolver.rs`, `ignore_rules.rs` y `path_guard.rs` resuelven orden manual, exclusiones y rutas permitidas.
-3. `locale_detector.rs` elige el idioma entre 19 catálogos con cadena de respaldo `regional → base → en`.
+3. `export/`, `spell_service.rs`, `backup_service.rs`, `import_service.rs` y `locale_detector.rs` operan 100% en local de forma atómica.
 4. **Por qué importa:** la lógica de dominio es testeable en aislamiento y no depende de la ventana.
 
-### D. Seguridad y capabilities (`clio/src-tauri/capabilities/default.json`, `path_guard.rs`, `cloud_guard.rs`)
+### D. Seguridad y capabilities (`src-tauri/capabilities/default.json`, `path_guard.rs`, `cloud_guard.rs`)
 
-1. Las capabilities de Tauri se declaran mínimas; la auditoría `check-capabilities` está prevista en Fase 7.
+1. Las capabilities de Tauri se declaran mínimas y auditadas en Fase 7.
 2. `path_guard.rs` impide que una ruta recibida por IPC escape del workspace abierto.
-3. Todo bloque `unsafe` debe registrarse en [docs/unsafe-register.md](./docs/unsafe-register.md).
+3. Todo bloque `unsafe` debe registrarse en [docs/unsafe-register.md](./docs/unsafe-register.md) (hoy: 0 bloques `unsafe`).
 4. **Por qué importa:** una interfaz comprometida no debe leer ni borrar archivos fuera de la biblioteca del autor.
 
 ---
@@ -114,51 +114,59 @@ Esta sección resume los invariantes técnicos del código para que cualquier de
 ```text
 Project-Clio/
 ├── README.md                    # Este documento
-├── index.html                   # Landing page estática del proyecto
+├── index.html                   # Entrada de la aplicación Vite + React 19
+├── package.json                 # Dependencias y scripts frontend / Tauri
+├── vite.config.ts               # Configuración de Vite y Vitest
+├── tsconfig.json                # Configuración TypeScript estricta
+├── playwright.config.ts         # Configuración E2E (Playwright)
 ├── CONTRIBUTING.md              # Guía de contribución (flujo SDD)
 ├── CODE_OF_CONDUCT.md           # Código de conducta
 ├── SECURITY.md                  # Política de reporte de vulnerabilidades
 ├── LICENSE                      # MIT de Clio
-├── THIRD-PARTY-LICENSES.md      # Atribución a NEO (MIT) y fuentes
-├── CHANGELOG.md                 # Historial por iteración
-├── AGENTS.md                    # Reglas para desarrolladores y agentes IA
-├── Clio.md                      # Visión ejecutiva y etapas 0 a 6
-├── Spec-Driven Development (SDD).md  # Metodología obligatoria de 8 fases
-├── UI-Skills.md                 # Reglas de diseño de interfaz
-├── clio/                        # Aplicación
-│   ├── src/                     # Frontend React 19
-│   │   ├── components/          # shell/ (paneles, TitleBar) y command/
-│   │   ├── ipc/bindings.ts      # Tipos generados por tauri-specta
-│   │   ├── bridge/              # Único cliente que llama a IPC
-│   │   ├── store/appStore.ts    # Estado de UI (zustand)
-│   │   ├── i18n/                # Catálogos y cadena de respaldo
-│   │   ├── styles/tokens.css    # Tokens y temas
-│   │   └── __tests__/           # 10 archivos Vitest
-│   ├── src-tauri/               # Backend Rust
-│   │   ├── src/commands/        # app.rs, workspace.rs
-│   │   ├── src/services/        # 11 servicios de dominio
-│   │   ├── src/models/          # settings.rs, workspace.rs
-│   │   ├── capabilities/        # Permisos de Tauri
-│   │   └── target/              # Generada (.gitignore)
-│   ├── e2e/                     # Playwright
-│   ├── node_modules/            # Generada (.gitignore)
-│   └── dist/                    # Generada (.gitignore)
-├── docs/                        # Gobernanza SDD
+├── THIRD-PARTY-LICENSES.md      # Atribuciones a NEO (MIT), fuentes y diccionarios
+├── CHANGELOG.md                 # Historial técnico por iteración
+├── AGENTS.md                    # Reglas e invariantes para desarrolladores y agentes IA
+├── Clio.md                      # Arquitectura y visión actual del producto
+├── src/                         # Frontend React 19 + TypeScript
+│   ├── main.tsx                 # Punto de entrada del cliente web
+│   ├── components/              # bookshelf/, command/, corkboard/, editor/, export/, shell/
+│   ├── editor/                  # Lienzo imperativo CodeMirror 6 y extensiones
+│   ├── ipc/bindings.ts          # Tipos generados automáticamente por tauri-specta
+│   ├── bridge/clioBridge.ts     # Único cliente autorizado hacia IPC
+│   ├── store/                   # Stores Zustand (app, workspace, editor, glue, export, spell…)
+│   ├── i18n/                    # 19 catálogos de idioma y cadena de respaldo
+│   ├── styles/tokens.css        # Tokens cromáticos, temas y escalado de zoom
+│   ├── assets/fonts/            # Tipografías OFL y licencias originales
+│   └── __tests__/               # 44 suites de pruebas Vitest
+├── src-tauri/                   # Backend nativo Tauri v2 + Rust
+│   ├── Cargo.toml               # Manifiesto de crates Rust
+│   ├── tauri.conf.json          # Ventana, CSP y empaquetado de recursos
+│   ├── build.rs                 # AppManifest de permisos IPC
+│   ├── src/commands/            # app, workspace, export, spell, backup, import
+│   ├── src/services/            # 18 módulos + subpaquete export/ (PDF, EPUB, DOCX, etc.)
+│   ├── src/models/              # settings, workspace, export, stage6
+│   ├── capabilities/            # Permisos mínimos declarados (default.json)
+│   ├── resources/dictionaries/  # Diccionarios Hunspell abiertos (da, hu, uk + licencias)
+│   └── target/                  # Generada (.gitignore)
+├── e2e/                         # Pruebas E2E Playwright
+├── docs/                        # Gobernanza SDD y contratos
 │   ├── constitution.md          # Principios innegociables
 │   ├── contracts/               # ipc.md y state.md
-│   ├── specs/                   # etapa-0/ y etapa-1/ (spec, plan, tasks)
-│   ├── reports/                 # iteration-0.md
-│   ├── templates/               # Plantillas de fase
+│   ├── reports/                 # iteration-0.md .. iteration-6.md
+│   ├── specs/                   # Índice y especificaciones por etapa
+│   ├── templates/               # Plantillas de fase SDD
+│   ├── landing.html             # Landing page estática del repositorio
 │   ├── debt-register.md         # Deuda técnica
-│   ├── unsafe-register.md       # Bloques unsafe
-│   ├── error-taxonomy.md        # Errores serializables
-│   └── neo-retirement.md        # Plan de retiro de neo/
-├── stacks/tauri.md              # Reglas de Tauri v2 + Rust
-├── stitch_ui_clone_app/         # Prototipos visuales conceptuales
-└── neo/                         # Semilla legada en retiro (no se edita)
+│   ├── unsafe-register.md       # Registro de bloques unsafe
+│   ├── error-taxonomy.md        # Taxonomía AppError serializable
+│   └── neo-retirement.md        # Registro histórico del retiro completo de neo/
+├── skills/                      # Guías SDD, UI-Skills y catálogo de habilidades
+├── stacks/tauri.md              # Directivas técnicas Tauri v2 + Rust + Frontend
+├── node_modules/                # Generada (.gitignore)
+└── dist/                        # Generada (.gitignore)
 ```
 
-> **Nota sobre tamaño en disco:** `target/`, `node_modules/` y `dist/` están ignoradas en `.gitignore`. Para liberar caché de Rust, ejecuta `cargo clean` dentro de `clio/src-tauri/` sin afectar el código fuente.
+> **Nota sobre tamaño en disco:** `src-tauri/target/`, `node_modules/` y `dist/` están ignoradas en `.gitignore`. Para liberar caché de Rust, ejecuta `cargo clean --manifest-path src-tauri/Cargo.toml` sin afectar el código fuente.
 
 ---
 
@@ -174,7 +182,6 @@ Project-Clio/
 ### 1. Aplicación nativa de escritorio
 
 ```bash
-cd clio
 npm install
 npm run tauri dev
 ```
@@ -185,7 +192,6 @@ Esto compila el backend Rust, inicia Vite y abre la ventana nativa sin bordes de
 ### 2. Solo interfaz web (vista previa rápida)
 
 ```bash
-cd clio
 npm run dev
 ```
 
@@ -196,10 +202,11 @@ Inicia Vite en el navegador; los comandos IPC no responden sin el host Tauri.
 ```bash
 npm run typecheck   # TypeScript estricto
 npm test            # Vitest
+npm run build       # Compilación de producción Vite
 npm run test:e2e    # Playwright
-cargo test --workspace                                  # dentro de clio/src-tauri
-cargo clippy --workspace --all-targets -- -D warnings   # sin advertencias
-cargo fmt --check
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
 ```
 
 *El primer `cargo` descarga y compila cientos de crates; puede tardar varios minutos.*
@@ -214,9 +221,10 @@ cargo fmt --check
 | `0.1.0-stage0` — Etapa 0 Cascarón | `✅ Cerrada` | Ventana Tauri sin bordes · 3 paneles + inspector · paleta `Ctrl/Cmd+K` · 3 temas · 19 idiomas · ajustes atómicos. |
 | `0.1.0-stage1` — Etapa 1 Motor de archivos | `✅ Cerrada` | Carpetas Markdown/YAML reales · vigilancia `notify` · índice `DashMap` · papelera del SO · protección *cloud placeholders*. |
 | `0.3.0-stage2` — Etapa 2 Lienzo `CodeMirror 6` | `✅ Cerrada` | Editor híbrido *Markdown XL* · tipografía inteligente · *Typewriter/Focus* · modo Vim · autoguardado atómico + rescate de conflictos. |
-| **`0.4.0-stage3` — Etapa 3 Tres Paneles + Filtros + *Glue*** | `✅ Actual` | Columnas redimensionables · lista virtualizada · Drag & Drop y seriación por carpeta · filtros inteligentes persistentes · Modo *Glue* y *Split at Cursor*. |
-| **Etapas 4–5 — Estructura y publicación** | `🔜 Próximo` | Inspector YAML · Corkboard · Split View · Snapshots · Darlings · exportación `Typst`/`Pandoc`. |
-| **Etapa 6 — Pulido** | `🔜 Próximo` | Ortografía con `spellbook` · respaldos · migrador de bibliotecas NEO · retiro total de `neo/`. |
+| `0.4.0-stage3` — Etapa 3 Tres Paneles + Filtros + *Glue* | `✅ Cerrada` | Columnas redimensionables · lista virtualizada · Drag & Drop y seriación por carpeta · filtros inteligentes persistentes · Modo *Glue* y *Split at Cursor*. |
+| `0.5.0-stage4` — Etapa 4 Inspector + Corkboard + Split + Snapshots + Darlings | `✅ Cerrada` | Inspector de 4 pestañas · Tablero de Corcho · Editor Dividido editable · Snapshots con `@codemirror/merge` · bandeja lateral *Darlings*. |
+| `0.6.0-stage5` — Etapa 5 Motor Editorial + Quick Export Popover | `✅ Cerrada` | Quick Export Popover (`Ctrl/Cmd+6`) · PDF nativo (A4/Letter/KDP) · EPUB 3 · DOCX (OpenXML + Pandoc opcional) · HTML · RTF · Markdown/TextBundle/TextPack · TXT · citas `.bib` (APA 7/MLA/Chicago). |
+| **`1.0.0-stage6` — Etapa 6 Ortografía, Respaldos, Migrador NEO y Cierre** | `✅ Actual` | Ortografía nativa bajo demanda (`F7`, `spellbook`) · respaldos diarios `.zip` (14 días) · migrador NEO + importador `.docx`/`.txt`/`.md` · Estantería (*Bookshelf*) · zoom independiente · retiro definitivo de `neo/`. |
 
 ### Hecho vs. por hacer
 
@@ -227,10 +235,10 @@ cargo fmt --check
 - [x] Lectura de carpetas reales `.md` + YAML, índice en Rust y vigilancia de cambios (Etapa 1).
 - [x] Editor híbrido `CodeMirror 6` con *Markdown XL*, autoguardado atómico y resolución no destructiva de conflictos (Etapa 2).
 - [x] Paneles redimensionables, Drag & Drop/seriación, filtros inteligentes y Modo *Glue* (Etapa 3).
-- [ ] Corkboard, Split View, Snapshots y Darlings (Etapa 4).
-- [ ] Exportación a PDF/EPUB/DOCX (Etapa 5).
-- [ ] Instaladores firmados para Windows, macOS y Linux (Etapa 6).
-- [ ] Vistas verticales y móviles (`DEBT-001`, post-Etapa 6).
+- [x] Inspector de 4 pestañas, Corkboard, Split View, Snapshots y Darlings (Etapa 4).
+- [x] Exportación local desacoplada a PDF, EPUB 3, DOCX, HTML, RTF, Markdown/TextBundle/TextPack y TXT con citas `.bib` (Etapa 5).
+- [x] Corrector ortográfico local (`F7`), respaldos `.zip`, migrador NEO, importador `.docx`/`.txt`/`.md`, Estantería, zoom independiente y retiro total de `neo/` (Etapa 6).
+- [ ] Vistas verticales y móviles (`DEBT-001`, fase futura post-v1.0).
 
 ---
 

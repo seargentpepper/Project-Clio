@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sheet-notes-save"
+description = "Enables the sheet_notes_save command without any pre-configured scope."
+commands.allow = ["sheet_notes_save"]
+
+[[permission]]
+identifier = "deny-sheet-notes-save"
+description = "Denies the sheet_notes_save command without any pre-configured scope."
+commands.deny = ["sheet_notes_save"]

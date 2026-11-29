@@ -1,6 +1,6 @@
 # Directivas de Stack — Tauri v2 + Rust + React 19 + CodeMirror 6
 
-Este documento codifica las reglas técnicas obligatorias para la **Fase 6 (Implementación)** y la **Fase 7 (Auditorías transversales)** en Proyecto Clio (`clio/src-tauri/` y `clio/src/`). Tiene precedencia sobre reglas genéricas.
+Este documento codifica las reglas técnicas obligatorias para la **Fase 6 (Implementación)** y la **Fase 7 (Auditorías transversales)** en Proyecto Clio (`src-tauri/` y `src/`). Tiene precedencia sobre reglas genéricas.
 
 ---
 
@@ -44,9 +44,9 @@ El uso de `unsafe { ... }` está prohibido por defecto. Solo se admite excepcion
 
 ---
 
-## 5. Frontera Frontend (`clio/src/` — Vite + TypeScript + React 19 + CodeMirror 6)
+## 5. Frontera Frontend (`src/` — Vite + TypeScript + React 19 + CodeMirror 6)
 
-- **Cliente IPC único + `tauri-specta`:** Toda llamada a comandos y eventos vive exclusivamente dentro del módulo puente tipado (`clio/src/bridge/` o `clio/src/ipc/`) consumiendo los tipos autogenerados por `tauri-specta`. Ningún componente de `React` ni extensión de `CodeMirror 6` puede importar `@tauri-apps/api/core` directamente.
+- **Cliente IPC único + `tauri-specta`:** Toda llamada a comandos y eventos vive exclusivamente dentro del módulo puente tipado (`src/bridge/` o `src/ipc/`) consumiendo los tipos autogenerados por `tauri-specta`. Ningún componente de `React` ni extensión de `CodeMirror 6` puede importar `@tauri-apps/api/core` directamente.
 - **Sin llamadas síncronas de arranque:** Todo el estado inicial llega vía el contrato asíncrono `app_bootstrap` antes del montaje principal.
 - **Frontera React 19 vs CodeMirror 6 y Reglas `UI-Skills.md`:**
   - `React 19` + Tailwind CSS v4 (con tokens propios) + primitivas accesibles (`shadcn/ui` customizado / Radix / Base UI), `sonner` y `cmdk` gestionan la barra unificada de 44 px (controles de ventana a la derecha en Windows/Linux, semáforo exclusivo en macOS) y los paneles declarativos (`LibrarySidebar`, `SheetListPane`, `CorkboardView`, `InspectorDrawer`, `ExportPopover`).

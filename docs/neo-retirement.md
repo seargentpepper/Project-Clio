@@ -47,8 +47,8 @@
 | `neo/build/` | `DESCARTABLE-0` | Entitlements y recursos de empaquetado de `electron-builder` (Tauri usa `src-tauri/`). | `ELIMINADO (Iteración 0)` |
 | `neo/.oxlintrc.json`, `neo/.gitignore` | `DESCARTABLE-0` | Configuración de lint/git del antiguo proyecto Electron. | `ELIMINADO (Iteración 0)` |
 | `neo/CONTRIBUTING.md`, `neo/TUTORIAL.md`, `neo/whats-new.json`, `neo/TRANSLATING.md` | `DESCARTABLE-0` | Documentación de usuario/releases específica de NEO. | `ELIMINADO (Iteración 0)` |
-| `neo/pocket/` | `REFERENCIA→FUTURO` | Conservar temporalmente como referencia opcional a futuro (`DEBT-002`); excluido del core actual Desktop Horizontal. | `PENDIENTE` |
-| `neo/art.js` | `REFERENCIA→FUTURO` | Conservar temporalmente como referencia opcional a futuro (`DEBT-002`); fuera del core actual. | `PENDIENTE` |
+| `neo/pocket/` | `REFERENCIA→FUTURO` | Evaluado en Etapa 6 (Fase 1 Q5): descartado del árbol activo para dejar repo limpio (`DEBT-002` cerrada; historial preservado en Git). | `ELIMINADO (Iteración 6)` |
+| `neo/art.js` | `REFERENCIA→FUTURO` | Evaluado en Etapa 6 (Fase 1 Q5): descartado del árbol activo (`DEBT-002` cerrada; historial preservado en Git). | `ELIMINADO (Iteración 6)` |
 | `neo/scripts/bundle.js`, `release.js`, `try.js`, `updater-portable.test.js`, `whats-new.test.js`, `window-icon.test.js`, `preload-args.test.js` | `DESCARTABLE-0` | Herramientas de release manual de Hugh y pruebas exclusivas de empaquetado Electron. | `ELIMINADO (Iteración 0)` |
 | `neo/fonts/` | `EXTRAER→BORRAR` | Transferir tipografías OFL y sus `LICENSE-*.txt` a `clio/src/assets/fonts/` y eliminar carpeta original en `neo/`. | `ELIMINADO (Iteración 0)` |
 | `neo/locales/` e `neo/i18n.js` | `EXTRAER→BORRAR` | Transferir los 19 catálogos JSON y lógica pura de traducción a `clio/src/i18n/` y eliminar originales en `neo/`. | `ELIMINADO (Iteración 0)` |
@@ -97,10 +97,10 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/app/cards.js` | `REFERENCIA→BORRAR` | Reemplazado por `CorkboardView` sobre metadatos `synopsis`/`status` en YAML. | `PENDIENTE` |
-| `neo/app/footnotes.js` | `REFERENCIA→BORRAR` | Reemplazado por notas al pie Markdown XL y pestaña *Notas y Pendientes* del `InspectorDrawer`. | `PENDIENTE` |
-| `neo/app/saving.js`, `neo/app/undo.js` | `REFERENCIA→BORRAR` | Guardado, contabilidad diaria, `maybeDailySnapshot` y *undo* ya viven en Rust + CM6. | `PENDIENTE` |
-| `neo/scripts/snapshots.test.js`, `snapshot-order.test.js`, `snapshot-thinning.test.js`, `snapshot-comparison.e2e.js`, `snapshot-order.e2e.js`, `outline-paste.test.js`, `notes-conflict.test.js`, `notes.e2e.js`, `footnotes.e2e.js`, `daily-words.test.js`, `words.e2e.js` | `REFERENCIA→BORRAR` | Casos borde cubiertos en tests nativos de Etapa 4. | `PENDIENTE` |
+| `neo/app/cards.js` | `REFERENCIA→BORRAR` | Reemplazado por `CorkboardView` sobre metadatos `synopsis`/`status` en YAML. | `ELIMINADO (Iteración 4)` |
+| `neo/app/footnotes.js` | `REFERENCIA→BORRAR` | Reemplazado por notas al pie Markdown XL y pestaña *Notas y Pendientes* del `InspectorDrawer`. | `ELIMINADO (Iteración 4)` |
+| `neo/app/saving.js`, `neo/app/undo.js` | `REFERENCIA→BORRAR` | Guardado, contabilidad diaria, `maybeDailySnapshot` y *undo* ya viven en Rust + CM6. | `ELIMINADO (Iteración 4)` |
+| `neo/scripts/snapshots.test.js`, `snapshot-order.test.js`, `snapshot-thinning.test.js`, `snapshot-comparison.e2e.js`, `snapshot-order.e2e.js`, `outline-paste.test.js`, `notes-conflict.test.js`, `notes.e2e.js`, `footnotes.e2e.js`, `daily-words.test.js`, `words.e2e.js` | `REFERENCIA→BORRAR` | Casos borde cubiertos en tests nativos de Etapa 4. | `ELIMINADO (Iteración 4)` |
 
 ---
 
@@ -109,10 +109,10 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/print/` (`paged.polyfill.js`, `hyphen/`, `LICENSE-pagedjs.txt`) | `REFERENCIA→BORRAR` | Reemplazado por `Typst` embebido en Rust (guionado y paginación nativos sin Chromium oculto). | `PENDIENTE` |
-| `neo/manuscript.js` | `REFERENCIA→BORRAR` | Formato William Shunn portado a plantilla `.typ` y plantilla `--reference-doc` en Rust. | `PENDIENTE` |
-| `neo/app/export.js`, `neo/app/print.js` | `REFERENCIA→BORRAR` | Reemplazados por `ExportPipeline` en Rust y el Quick Export Popover. | `PENDIENTE` |
-| `neo/scripts/print.test.js`, `manuscript.test.js`, `manuscript.e2e.js` | `REFERENCIA→BORRAR` | Validados por tests de integración del motor editorial en Etapa 5. | `PENDIENTE` |
+| `neo/print/` (`paged.polyfill.js`, `hyphen/`, `LICENSE-pagedjs.txt`) | `REFERENCIA→BORRAR` | Reemplazado por el motor editorial nativo en Rust (`services/export/`). | `ELIMINADO (Iteración 5)` |
+| `neo/manuscript.js` | `REFERENCIA→BORRAR` | Formato William Shunn portado a estilos nativos en Rust (`styles.rs`). | `ELIMINADO (Iteración 5)` |
+| `neo/app/export.js`, `neo/app/print.js` | `REFERENCIA→BORRAR` | Reemplazados por `services/export/` en Rust y el `QuickExportPopover`. | `ELIMINADO (Iteración 5)` |
+| `neo/scripts/print.test.js`, `manuscript.test.js`, `manuscript.e2e.js` | `REFERENCIA→BORRAR` | Validados por tests nativos del motor editorial y `QuickExportPopover.test.tsx` en Etapa 5. | `ELIMINADO (Iteración 5)` |
 
 ---
 
@@ -121,15 +121,15 @@
 
 | Ruta en `neo/` | Categoría | Motivo / Destino en Clio | Estado |
 | :--- | :--- | :--- | :--- |
-| `neo/dictionaries/` | `EXTRAER→BORRAR` | Copiar diccionarios compatibles con licencia abierta a `src-tauri/resources/dictionaries/` para `spellbook` y borrar copia original. | `PENDIENTE` |
-| `neo/spell-worker.js`, `neo/spell-ro.js`, `neo/app/spellcheck.js` | `REFERENCIA→BORRAR` | Reemplazados por `SpellService` en Rust (`spellbook`). | `PENDIENTE` |
-| `neo/backup-worker.js` | `REFERENCIA→BORRAR` | Reemplazado por `BackupService` asíncrono en Rust (`zip`). | `PENDIENTE` |
-| `neo/app/find.js`, `neo/app/screenplay.js` | `REFERENCIA→BORRAR` | Lógica de importación `.docx`/`.fountain` (si entra en spec) portada a Rust (`import_execute`); búsqueda ya vive en CM6 desde Etapa 2. *(Nota: si en Fase 1 se excluyen guiones `.fountain`/`.fdx`, `screenplay.js` puede adelantarse al Lote 0).* | `PENDIENTE` |
-| `neo/covers.js`, `neo/app/shelf.js` | `REFERENCIA→BORRAR` | Portadas generativas y estantería opcional migradas al `Bookshelf Overlay` (o descartadas si en Fase 1 se opta solo por `LibrarySidebar`). | `PENDIENTE` |
-| `neo/main.js`, `neo/AGENTS.md`, `neo/README.md` | `LEGAL/MIGRACIÓN` | Conservados hasta Etapa 6 como documentación exacta del formato en disco `NEO Library/` para `NeoLibraryMigrator`; eliminados al validar la migración. | `PENDIENTE` |
-| `neo/scripts/` (restantes: `import*.test.js`, `spellcheck.test.js`, `screenplay*.test.js`, `find.e2e.js`, `cover-text.e2e.js`, etc.) | `REFERENCIA→BORRAR` | Últimos tests de referencia retirados tras verificar sus equivalentes en Clio. | `PENDIENTE` |
-| `neo/LICENSE`, `neo/licenses/` | `LEGAL/MIGRACIÓN` | Consolidar avisos MIT de NEO y licencias de fuentes/diccionarios en `THIRD-PARTY-LICENSES.md` de Clio antes de eliminar. | `PENDIENTE` |
-| **Directorio raíz `neo/`** | **CIERRE FINAL** | Confirmar directorio vacío y **eliminar `neo/` por completo del repositorio**. | `PENDIENTE` |
+| `neo/dictionaries/` | `EXTRAER→BORRAR` | Copiados `da`, `hu` y `uk` con sus licencias a `clio/src-tauri/resources/dictionaries/` para `spellbook` y borrada copia original. | `ELIMINADO (Iteración 6)` |
+| `neo/spell-worker.js`, `neo/spell-ro.js`, `neo/app/spellcheck.js` | `REFERENCIA→BORRAR` | Reemplazados por `SpellService` (`spellbook 0.4`) en Rust y `SpellcheckBar.tsx` bajo demanda (`F7`). | `ELIMINADO (Iteración 6)` |
+| `neo/backup-worker.js` | `REFERENCIA→BORRAR` | Reemplazado por `BackupService` en Rust (`zip` atómico rotativo a 14 días con `_left-out-of-this-backup.txt`). | `ELIMINADO (Iteración 6)` |
+| `neo/app/find.js`, `neo/app/screenplay.js` | `REFERENCIA→BORRAR` | Búsqueda en CM6 (Etapa 2) e importador `.docx`/`.txt`/`.md` en Rust; guiones descartados por estabilidad (`DEBT-002` cerrada). | `ELIMINADO (Iteración 6)` |
+| `neo/covers.js`, `neo/app/shelf.js` | `REFERENCIA→BORRAR` | Reemplazados por `coverGenerator.ts` y `BookshelfOverlay.tsx`. | `ELIMINADO (Iteración 6)` |
+| `neo/main.js`, `neo/AGENTS.md`, `neo/README.md` | `LEGAL/MIGRACIÓN` | Esquema `NEO Library/` verificado y migrado en `ImportService::import_neo_library`. | `ELIMINADO (Iteración 6)` |
+| `neo/scripts/` (restantes) | `REFERENCIA→BORRAR` | Últimos tests/fixtures de referencia retirados tras cubrir casos borde en `cargo test` y Vitest. | `ELIMINADO (Iteración 6)` |
+| `neo/LICENSE`, `neo/licenses/` | `LEGAL/MIGRACIÓN` | Atribuciones consolidadas en `THIRD-PARTY-LICENSES.md` y licencias de diccionarios preservadas en `clio/src-tauri/resources/dictionaries/`. | `ELIMINADO (Iteración 6)` |
+| **Directorio raíz `neo/`** | **CIERRE FINAL** | **Eliminado por completo del repositorio tras superar Fase 7 Etapa 6.** | `ELIMINADO (Iteración 6)` |
 
 ---
 

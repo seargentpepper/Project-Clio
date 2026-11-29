@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-daily-counts-get"
+description = "Enables the daily_counts_get command without any pre-configured scope."
+commands.allow = ["daily_counts_get"]
+
+[[permission]]
+identifier = "deny-daily-counts-get"
+description = "Denies the daily_counts_get command without any pre-configured scope."
+commands.deny = ["daily_counts_get"]

@@ -1,22 +1,19 @@
 # AGENTS.md — Proyecto Clio
 
-> **Estado del proyecto:** Preparación SDD (Fase 0 completada). Aún **no existe código fuente de Clio**; la carpeta `neo/` sirve únicamente como semilla conceptual, referencia técnica temporal y fuente de activos reutilizables (fuentes, idiomas, diccionarios y licencias).
+> **Estado del proyecto:** Núcleo completado (`v1.0.0-stage6`, Etapas 0 a 6 cerradas). La aplicación reside directamente en la raíz del repositorio (`src-tauri/` y `src/`); la carpeta legada `neo/` fue retirada por completo al cerrar la Etapa 6.
 
 ---
 
 ## 1. Resumen del proyecto
 
-**Clio** es un estudio de escritura local, gratuito, de código abierto y multiplataforma (Windows, macOS y Linux) que combina:
-- **94% Ulysses:** 3 paneles colapsables (Biblioteca → Lista de Hojas → Editor) + Inspector derecho, editor híbrido estilo *Markdown XL*, unión continua de hojas (*Glue*), filtros inteligentes y exportación desacoplada por hojas de estilo.
-- **3% Scrivener:** Tablero de Corcho (*Corkboard*), Editor Dividido (*Split View*) e instantáneas locales (*Snapshots*).
-- **3% Esencia NEO:** Escritura sin interrupciones, microtipografía cuidada y la garantía de que **ninguna palabra escrita se pierde jamás** (*Darlings*, escrituras atómicas y resolución no destructiva de conflictos).
+**Clio** es un estudio de escritura local, gratuito, de código abierto y multiplataforma (Windows, macOS y Linux) construido sobre Tauri v2 + Rust y React 19 + CodeMirror 6, tomando a **NEO** como semilla conceptual, estética y de protección absoluta contra pérdida de datos.
 
 Documentos rectores del repositorio:
-- Visión ejecutiva y hoja de ruta por etapas (0 a 6): [Clio.md](Clio.md)
-- Metodología obligatoria de desarrollo: [Spec-Driven Development (SDD).md](Spec-Driven Development (SDD).md)
+- Arquitectura y visión actual del producto: [Clio.md](Clio.md)
+- Metodología obligatoria de desarrollo: [skills/Spec-Driven Development (SDD).md](skills/Spec-Driven%20Development%20(SDD).md)
 - Principios innegociables: [docs/constitution.md](docs/constitution.md)
 - Reglas específicas del stack Tauri + Rust: [stacks/tauri.md](stacks/tauri.md)
-- Plan de eliminación progresiva de `neo/`: [docs/neo-retirement.md](docs/neo-retirement.md)
+- Registro histórico del retiro de `neo/`: [docs/neo-retirement.md](docs/neo-retirement.md)
 
 ---
 
@@ -58,26 +55,23 @@ Antes de planificar o implementar cualquier tarea, el agente debe consultar y ma
 
 ---
 
-## 4. Stack objetivo y comandos previstos
-
-> **Nota:** Estos comandos entrarán en vigor a partir de la **Etapa 0** (cuando se inicialice la carpeta `clio/` con `clio/src-tauri/` y `clio/src/`). Hoy el repositorio solo contiene documentación SDD, los prototipos conceptuales en `stitch_ui_clone_app/` y la referencia `neo/`.
+## 4. Stack activo y comandos de verificación
 
 - **Enfoque de plataforma y viewport:** **Windows-First** con compatibilidad cruzada para Linux y macOS; interfaz exclusivamente **Desktop / Tablet Horizontal (`>= 1024px`)** (vistas verticales/móviles diferidas en `docs/debt-register.md`).
-- **Backend objetivo (`clio/src-tauri/`):** Tauri v2 + Rust, `tauri-specta` + `specta` (autogeneración de tipos TS), `tokio`, `serde`, `notify`, `pulldown-cmark`, `serde_yml`, `dashmap`, `rusqlite`, `typst`, `hayagriva`, `epub-builder`, `spellbook`.
-- **Frontend objetivo (`clio/src/`):** Vite + TypeScript + **React 19** + Tailwind CSS v4 (tokens propios anti-slop según `UI-Skills.md`) + primitivas accesibles (`shadcn/ui` customizado / Radix / Base UI) + `sonner` + `cmdk` + `lucide-react` + CodeMirror 6 (`@codemirror/*`, `@lezer/markdown`).
-- **Comandos de verificación previstos (Fase 7):**
-  - Backend Rust: `cargo test --manifest-path clio/src-tauri/Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `cargo audit`.
-    - **Regla estricta de pruebas Rust:** Para ejecutar pruebas de Rust (en cualquier fase, incluyendo TDD), usa **SIEMPRE** el comando exacto `cargo test --manifest-path clio/src-tauri/Cargo.toml`. Nunca agregues `--lib`, `--workspace` ni filtros por nombre de test.
-  - Frontend Web: `npm test` (Vitest), `npm run typecheck`, `npm run lint`, `npm audit`.
-  - Integración / E2E: Playwright + `tauri-driver` y scripts de auditoría transversal (`check-ipc`, `check-capabilities`, `check-unsafe`, `check-async-blocking`, `check-todos`).
+- **Backend (`src-tauri/`):** Tauri v2 + Rust, `tauri-specta` + `specta` (autogeneración de tipos TS), `tokio`, `serde`, `notify`, `pulldown-cmark`, `serde_yml`, `dashmap`, `zip`, `spellbook`, `quick-xml`, `similar`, `trash`.
+- **Frontend (`src/`):** Vite + TypeScript + **React 19** + Tailwind CSS v4 (tokens propios anti-slop según `skills/UI-Skills.md`) + primitivas accesibles (Radix UI) + `sonner` + `cmdk` + `lucide-react` + CodeMirror 6 (`@codemirror/*`, `@lezer/markdown`).
+- **Comandos de verificación (Fase 7):**
+  - Backend Rust: `cargo test --manifest-path src-tauri/Cargo.toml`, `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`, `cargo fmt --manifest-path src-tauri/Cargo.toml --check`.
+    - **Regla estricta de pruebas Rust:** Para ejecutar pruebas de Rust (en cualquier fase, incluyendo TDD), usa **SIEMPRE** el comando exacto `cargo test --manifest-path src-tauri/Cargo.toml`. Nunca agregues `--lib`, `--workspace` ni filtros por nombre de test.
+  - Frontend Web: `npm test` (Vitest), `npm run typecheck`, `npm run build`.
+  - Integración / E2E: Playwright (`npm run test:e2e`) y auditorías transversales (`check-ipc`, `check-capabilities`, `check-unsafe`, `check-async-blocking`, `check-todos`).
 
 ---
 
 ## 5. Convenciones y límites operativos
 
-- **Prohibido tocar `neo/` como base de desarrollo:** Nunca mezclar código nuevo de Clio dentro de `neo/`.
-- **Prohibido alterar el comando de pruebas Rust:** Ejecutar pruebas de Rust **siempre** con `cargo test --manifest-path clio/src-tauri/Cargo.toml` (sin `--lib`, `--workspace` ni filtros por nombre de test).
+- **Prohibido alterar el comando de pruebas Rust:** Ejecutar pruebas de Rust **siempre** con `cargo test --manifest-path src-tauri/Cargo.toml` (sin `--lib`, `--workspace` ni filtros por nombre de test).
 - **Prohibido `unwrap()`, `expect()` o `panic!()` en comandos IPC de Rust.**
 - **Prohibido llamar `invoke()` fuera del cliente tipado `src/ipc/` (o `src/bridge/`).**
 - **Prohibido omitir el registro de deuda:** Cualquier `TODO`, `FIXME` o suposición `[SUPOSICIÓN — verificar]` debe registrarse en `docs/debt-register.md`.
-- **Preguntas al usuario restringidas a los 5 puntos quirúrgicos** definidos en `Spec-Driven Development (SDD).md` (salvo Fase 1 y Fase 3).
+- **Preguntas al usuario restringidas a los 5 puntos quirúrgicos** definidos en `skills/Spec-Driven Development (SDD).md` (salvo Fase 1 y Fase 3).
