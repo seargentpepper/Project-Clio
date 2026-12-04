@@ -1,254 +1,189 @@
 <h1 align="center">Clio</h1>
 
-**Clio es un estudio de escritura local, gratuito y de código abierto para autores de ficción, ensayistas e investigadores académicos, construido sobre Tauri v2 + Rust y React 19, que sustituye a Electron por una base nativa y hereda la semilla conceptual de NEO.**
+**Clio es un estudio de escritura local, gratuito, privado y de código abierto para novelistas, ensayistas e investigadores académicos, construido sobre Tauri v2 + Rust y React 19 + CodeMirror 6.**
 
 <p align="center">
-  Convierte carpetas de archivos Markdown + YAML en una biblioteca organizada de hojas, con edición híbrida, exportación desacoplada y la garantía de que ninguna palabra escrita se pierde.
+  Convierte tus carpetas reales de Markdown + YAML en un estudio completo de redacción, organización visual y publicación local — sin nube obligatoria, sin cuentas, sin Electron y con la garantía de no perder jamás una sola palabra.
 </p>
 
 <p align="center">
-  <img alt="Versión 1.0.0 — Etapas 0 a 6 Completadas" src="https://img.shields.io/badge/versión-1.0.0%20(Etapas%200--6%20completadas)-brightgreen?style=flat-square">
+  <img alt="Versión v1.1.0-rc.1 — Etapas 0 a 10 Completadas" src="https://img.shields.io/badge/versión-v1.1.0--rc.1%20(Etapas%200--10)-brightgreen?style=flat-square">
   <img alt="Tauri v2 + Rust" src="https://img.shields.io/badge/Tauri%20v2%20%2B%20Rust-Native%20Desktop-b7410e?style=flat-square">
-  <img alt="Sin Electron, sin nube" src="https://img.shields.io/badge/Diferenciador-Sin%20Electron%20%C2%B7%20Sin%20nube-fff100?style=flat-square&labelColor=1e1e1e">
+  <img alt="Sin Electron · Privacidad local" src="https://img.shields.io/badge/Diferenciador-Sin%20Electron%20%C2%B7%20100%25%20Local-fff100?style=flat-square&labelColor=1e1e1e">
   <img alt="Frontend React 19" src="https://img.shields.io/badge/Frontend-React%2019-blue?style=flat-square">
 </p>
 
-> **Estado del proyecto:** **Etapas 0 a 6 completadas (`v1.0.0-stage6`) y carpeta legada `neo/` retirada al 100%.** Estudio nativo Tauri v2 + Rust con carpetas reales `.md` + YAML, editor híbrido `CodeMirror 6`, 3 paneles redimensionables, lista virtualizada, Drag & Drop + seriación, filtros inteligentes, Modo *Glue*, Inspector de 4 pestañas, Tablero de Corcho, Editor Dividido, *Snapshots* diferenciales, *Darlings*, motor editorial local con `Quick Export Popover` (`Ctrl/Cmd+6`) para 7 formatos + citas `.bib`, corrector ortográfico nativo bajo demanda (`F7` sobre `spellbook`), respaldos `.zip` diarios rotativos, migrador no destructivo de NEO + importador `.docx`/`.txt`/`.md`, estantería visual (*Bookshelf*) y zoom independiente. Landing page estática: [docs/landing.html](./docs/landing.html).
+> **Qué es hoy (`v1.1.0-rc.1`) y hacia dónde va:** **Etapas 0 a 10 completadas y verificadas** (núcleo `v1.0.0`, estabilización crítica, sesiones temporales multi-directorio, barra de menús homologada, Preferencias `Ctrl+,` en 19 idiomas sin Spanglish y Tablero de tarjetas accionable con menú contextual y lote). La hoja de ruta hacia **`v1.1.0` / `v1.2.0`** continúa en [docs/roadmap-v1.1.md](./docs/roadmap-v1.1.md) con Búsqueda/Reemplazo Global Regex, Fusión (*Merge*), Plantillas, Vista Esquema (*Outliner*), Modo Poesía y múltiples pestañas. Landing page estática: [docs/landing.html](./docs/landing.html).
 
 ---
 
-## 1. Propósito y Lugar en el Ecosistema Ulysses / Scrivener / NEO
+## 1. Propósito: Por Qué Existe Clio
 
-Quien escribe un libro largo o una tesis choca rápido con tres problemas:
+Quien escribe un libro largo, una tesis o una serie de documentación choca rápido con tres límites:
 
-1. **Las herramientas con biblioteca propia encierran el texto:** Ulysses y Scrivener guardan el manuscrito en formatos que solo ellos leen bien; Ulysses solo existe en macOS/iOS y Scrivener es de pago.
-2. **Las herramientas de texto plano no organizan:** un editor Markdown sobre 300 archivos sueltos no ofrece lista de hojas, filtros ni unión continua de capítulos.
-3. **Las apps Electron pesan y pierden datos ante un cierre brusco:** una escritura no atómica puede dejar un archivo de 0 bytes si el proceso muere a mitad de guardado.
+1. **Los editores con biblioteca propietaria encierran tu texto:** formatos cerrados, suscripciones o dependencia exclusiva de macOS.
+2. **Los editores de texto plano no estructuran manuscritos:** 200 archivos `.md` sueltos no ofrecen tablero de escenas, vista continua ni maquetación editorial.
+3. **Las aplicaciones Electron pesan y arriesgan el borrador:** escrituras no atómicas, alto consumo de RAM en carpetas grandes y cierres bruscos destructivos.
 
-**Clio** resuelve el tramo **biblioteca → edición → exportación** de un manuscrito:
-- **Propiedad del texto:** cada hoja es un archivo `.md` con frontmatter YAML en tu disco; sin base de datos propietaria como fuente de verdad.
-- **Cero pérdida de palabras:** escrituras atómicas (`NamedTempFile` + `sync_all`), rotación `.bak` y resolución no destructiva de conflictos.
-- **Arquitectura nativa sin Electron:** Tauri v2 + Rust para disco, índice y exportación; React 19 solo pinta la interfaz.
+**Qué propone Clio:**
+- **Tus archivos siempre son tuyos:** cada hoja es un archivo `.md` estándar con cabecera YAML en tu disco (cero bases de datos propietarias como fuente de verdad).
+- **Cero pérdida de palabras:** guardado atómico (`NamedTempFile` + `sync_all`), detección de conflictos externos conservando copias hermanas, papelera del SO, **Versiones guardadas** diferenciales, **Recortes guardados** para texto descartado y respaldos `.zip` en streaming opcionales.
+- **Privacidad por diseño en cada sesión:** el estudio arranca limpio sin escanear tu equipo en secreto; desde la **Estantería** izquierda decides en cada sesión qué carpetas montar en paralelo y cuáles soltar sin alterar un byte en disco.
+- **Arquitectura nativa Tauri v2 + Rust:** todo I/O, indexado multi-raíz, exportación y ortografía corre en Rust; React 19 + CodeMirror 6 se concentran en una interfaz sobria de escritorio (`>= 1024px`).
 
- El detalle está en [Clio.md](./Clio.md).
+El detalle de visión y arquitectura vive en [Clio.md](./Clio.md).
 
 ### Perfiles de usuario ideal
 
 | Perfil | Qué obtiene de Clio |
-|---|---|
-| Novelista o autor de series | Unión continua de hojas (*Glue*), Corkboard por sinopsis, instantáneas locales |
-| Investigador o tesista | Citas con `hayagriva`, exportación con `Typst`/`Pandoc`, separación entre redacción y maquetación |
-| Ensayista y periodista | Modo Concentración, contadores sobrios, temas `Light` / `Paper` / `Night` |
-| Usuario de Windows o Linux que envidia Ulysses | Flujo de tres paneles sin hardware Apple |
-| Escritor que desconfía de la nube | Carpetas locales, sin cuenta, sin telemetría; se detectan carpetas sincronizadas (`cloud_guard.rs`) |
-| Desarrollador Rust/React open-source | Proyecto con especificaciones SDD, contratos IPC tipados y registro de deuda público |
+| :--- | :--- |
+| Novelista o autor de series | **Tablero de tarjetas** accionable (clic derecho, `⋯`, `Alt+Flechas`, `F2`, selección en lote), **Vista continua** de capítulos y **Versiones guardadas** |
+| Investigador o tesista | Exportación local a **PDF, DOCX, EPUB 3, HTML, RTF, Markdown limpio y TXT** con citas `.bib` (**APA 7, MLA, Chicago**) |
+| Ensayista y redactor | **Modo Concentración (`Ctrl+3`)**, **Modo Máquina de escribir**, **Modo Enfoque**, **Modo Vim**, temas *Claro / Papel / Noche* y zoom independiente |
+| Escritor multilingüe | Ventana de **Preferencias (`Ctrl+,`)** con 19 idiomas reactivos al instante y comillas tipográficas adaptadas al idioma |
+| Usuario celoso de su privacidad | Arranque de sesión siempre limpio, montaje simultáneo temporal de múltiples directorios, cero telemetría y cero nube obligatoria |
+| Desarrollador Rust / React | Desarrollo estricto **SDD (8 fases)** en [docs/specs/](./docs/specs/README.md), `47` contratos IPC tipados con `tauri-specta` y [registro público de deuda](./docs/debt-register.md) |
 
-*Clio no es para ti si necesitas colaboración en tiempo real, sincronización propia o una versión móvil: esos casos están fuera de alcance (`DEBT-001`).*
+*Fuera de alcance actual: colaboración en línea en tiempo real, sincronización cloud propietaria y vistas móviles/verticales `< 1024px` (`DEBT-001` en [docs/debt-register.md](./docs/debt-register.md)).*
 
 ---
 
-## 2. Flujo de Trabajo (Workflow)
+## 2. Flujo de Trabajo y Capacidades Actuales
 
 ```text
-  [1. Carpeta real]        [2. Índice en Rust]        [3. Editor híbrido]
-  • .md + YAML             • Vigilancia (notify)      • CodeMirror 6
-  • .clio/ ignorado        • Orden y filtros          • Markdown XL
-  • Detección de nube      • Huellas de escritura     • Guardado atómico
-               │                      │                       │
-               └──────────────────────┬───────────────────────┘
-                                      ▼
-  [4. Organización] ─────────────────► [5. Exportación]
-  • Corkboard, Split View              • Typst / Pandoc
-  • Snapshots, Darlings                • PDF, EPUB, DOCX por hoja de estilo
+  [1. Estantería y Sesión]      [2. Motor Nativo Rust]       [3. Lienzo CodeMirror 6]
+  • Arranque limpio privado     • Multi-raíz (root::<id>)    • Markdown XL + %%notas%%
+  • N carpetas en paralelo      • Carga perezosa padre→hijo  • Tipografía inteligente
+  • Insignias de origen         • Vigilancia (notify)        • Guardado atómico + .bak
+               │                          │                             │
+               └──────────────────────────┼─────────────────────────────┘
+                                          ▼
+  [4. Organización Visual] ────────────► [5. Publicación Local (Ctrl+6)]
+  • Tablero de tarjetas (clic der., ⋯,   • Previsualización real en vivo
+    Alt+Flechas, F2, lote Ctrl/Shift)    • PDF, DOCX, EPUB 3, HTML, RTF,
+  • Vista continua · Vista dividida        Markdown limpio y Texto plano
 ```
 
-Las etapas 0, 1 y 2 están cerradas y verificadas; la Etapa 3 está en curso (ver sección 6).
+### Cómo se navega el estudio
 
-### Cómo funciona la interfaz
-
-- **Biblioteca (`Ctrl/Cmd+1`)**: panel izquierdo con carpetas reales y grupos (`LibrarySidebar.tsx`).
-- **Lista de Hojas (`Ctrl/Cmd+2`)**: panel central con los archivos `.md` de la carpeta activa (`SheetListPane.tsx`).
-- **Editor (siempre visible)**: lienzo híbrido `CodeMirror 6` (*Markdown XL*, tipografía inteligente por idioma, *Typewriter*, *Focus Mode*, búsqueda `Ctrl+F/H`, modo Vim y autoguardado atómico en `EditorStage.tsx` / `EditorCanvas.tsx`).
-- **Inspector (`Ctrl/Cmd+4`)**: cajón derecho preparado para notas, metadatos y snapshots (`InspectorDrawer.tsx`, Etapa 4).
-- **Modo Concentración (`Ctrl/Cmd+3`)**: oculta todo salvo el editor y restaura los paneles previos al salir.
-- **Paleta rápida (`Ctrl/Cmd+K`)**: acciones, temas, idiomas y ajustes de escritura con `cmdk` (`CommandPalette.tsx`).
+- **Barra de menús homologada:** segunda franja dedicada (**Archivo, Edición, Marcado, Visualización, Proyecto, Ayuda**) operable al 100 % con ratón o teclado (`←`/`→`/`↑`/`↓`, `Enter`, `Escape`) y atajos sincronizados.
+- **Estantería izquierda y sesión multi-directorio:** añade uno o varios directorios a la vez en el panel izquierdo, consulta **Todas las hojas** unificadas con insignia de origen y suelta carpetas individualmente cuando termines.
+- **Tres columnas adaptables:** **Biblioteca (`Ctrl+1`)**, **Lista de hojas (`Ctrl+2`)**, **Lienzo de escritura** (siempre visible) e **Inspector (`Ctrl+4`)** con metas diarias, propiedades YAML, notas privadas y **Versiones guardadas**.
+- **Modos de escritura y organización:** **Modo Concentración (`Ctrl+3`)**, **Tablero de tarjetas** (con menú contextual propio, creación/duplicado posicional, secuenciación sin arrastre y acciones en lote), **Vista continua**, **Vista dividida (`Ctrl+\`)** y **Recortes guardados**.
+- **Descubrimiento y ayuda:** **Paleta guiada (`Ctrl+K` / `Ctrl+O`)** con descripciones claras y búsqueda de hojas/carpetas, **Preferencias (`Ctrl+,`)**, **Ortografía bajo demanda (`F7`)** y **Referencia rápida de sintaxis y atajos (`F1`)**.
 
 ---
 
 ## 3. Cómo Funciona por Dentro (Guía de Arquitectura)
 
-Esta sección resume los invariantes técnicos del código para que cualquier desarrollador o agente LLM entienda dónde vive cada responsabilidad sin recorrer todo el repositorio a ciegas.
-
-### A. Modelo de datos y persistencia (`src-tauri/src/services/settings_store.rs`, `workspace_service.rs`)
-
-1. La fuente de verdad del texto es el disco; Rust posee el índice y el frontend solo refleja estado (ver [docs/contracts/state.md](./docs/contracts/state.md)).
-2. `SettingsStore` escribe con archivo temporal + `sync_all` y rota un `.bak`; ante configuración ausente o corrupta recupera sin error visible.
-3. `write_fingerprints.rs` registra huellas SHA-256 de las escrituras propias para distinguirlas de cambios externos.
-4. **Por qué importa:** un corte de energía durante el guardado nunca deja el manuscrito en un estado intermedio.
-
-### B. Puente IPC tipado (`src-tauri/src/commands/`, `src/ipc/bindings.ts`, `src/bridge/clioBridge.ts`)
-
-1. Hay 41 comandos IPC activos (`v1`) y 4 eventos tipados (`fs://workspace-delta`, `fs://conflict-resolved`, `export://progress`, `import://progress`); el contrato único vive en [docs/contracts/ipc.md](./docs/contracts/ipc.md).
-2. `tauri-specta` autogenera `bindings.ts`; ningún componente llama `invoke()` directamente.
-3. Todo error cruza como `AppError` serializable ([docs/error-taxonomy.md](./docs/error-taxonomy.md)); está prohibido `unwrap()`, `expect()` y `panic!()` en comandos.
-4. **Por qué importa:** los tipos TypeScript no pueden divergir del backend Rust, y un fallo nunca cierra la ventana.
-
-### C. Motores internos (`src-tauri/src/services/`)
-
-1. `markdown_parser.rs` (`pulldown-cmark` + `serde_yml`) separa frontmatter y cuerpo.
-2. `order_resolver.rs`, `ignore_rules.rs` y `path_guard.rs` resuelven orden manual, exclusiones y rutas permitidas.
-3. `export/`, `spell_service.rs`, `backup_service.rs`, `import_service.rs` y `locale_detector.rs` operan 100% en local de forma atómica.
-4. **Por qué importa:** la lógica de dominio es testeable en aislamiento y no depende de la ventana.
-
-### D. Seguridad y capabilities (`src-tauri/capabilities/default.json`, `path_guard.rs`, `cloud_guard.rs`)
-
-1. Las capabilities de Tauri se declaran mínimas y auditadas en Fase 7.
-2. `path_guard.rs` impide que una ruta recibida por IPC escape del workspace abierto.
-3. Todo bloque `unsafe` debe registrarse en [docs/unsafe-register.md](./docs/unsafe-register.md) (hoy: 0 bloques `unsafe`).
-4. **Por qué importa:** una interfaz comprometida no debe leer ni borrar archivos fuera de la biblioteca del autor.
+1. **Propiedad del estado y persistencia ([docs/contracts/state.md](./docs/contracts/state.md)):**
+   - El disco es la fuente de verdad de cada `.md` y cabecera YAML; Rust mantiene el índice concurrente por raíz (`root_id`) y React solo proyecta vistas.
+   - `SettingsStore` (`settings_store.rs`) y el motor de guardado usan escritura temporal + `sync_all` + respaldo `.bak`; `write_fingerprints.rs` evita recargas espurias sobre el cursor.
+2. **Frontera IPC tipada ([docs/contracts/ipc.md](./docs/contracts/ipc.md)):**
+   - **47 comandos IPC activos (`v1`)** y **4 eventos tipados** (`fs://workspace-delta`, `fs://conflict-resolved`, `export://progress`, `import://progress`), autogenerados en `src/ipc/bindings.ts` mediante `tauri-specta` y consumidos únicamente a través de `src/bridge/clioBridge.ts`.
+   - Todos los comandos devuelven `Result<T, AppError>` ([docs/error-taxonomy.md](./docs/error-taxonomy.md)) con prohibición estricta de `unwrap()`, `expect()` o `panic!()` en comandos.
+3. **Rendimiento y seguridad (`src-tauri/src/services/`, `capabilities/default.json`):**
+   - Carga perezosa de carpetas, filtrado de binarios/multimedia en el *watcher*, respaldos `.zip` en streaming a disco (`opt-in`), detección de *cloud placeholders* (`cloud_guard.rs`), contención de rutas multi-raíz (`path_guard.rs`) y **0 bloques `unsafe`** registrados ([docs/unsafe-register.md](./docs/unsafe-register.md)).
 
 ---
 
-## 4. Estructura Completa de Carpetas y Archivos
+## 4. Estructura del Repositorio
 
 ```text
 Project-Clio/
-├── README.md                    # Este documento
-├── index.html                   # Entrada de la aplicación Vite + React 19
-├── package.json                 # Dependencias y scripts frontend / Tauri
-├── vite.config.ts               # Configuración de Vite y Vitest
-├── tsconfig.json                # Configuración TypeScript estricta
-├── playwright.config.ts         # Configuración E2E (Playwright)
-├── CONTRIBUTING.md              # Guía de contribución (flujo SDD)
-├── CODE_OF_CONDUCT.md           # Código de conducta
-├── SECURITY.md                  # Política de reporte de vulnerabilidades
-├── LICENSE                      # MIT de Clio
-├── THIRD-PARTY-LICENSES.md      # Atribuciones a NEO (MIT), fuentes y diccionarios
+├── README.md                    # Presentación principal en GitHub (este documento)
+├── Clio.md                      # Arquitectura y visión del producto
+├── AGENTS.md                    # Reglas operativas e invariantes SDD
 ├── CHANGELOG.md                 # Historial técnico por iteración
-├── AGENTS.md                    # Reglas e invariantes para desarrolladores y agentes IA
-├── Clio.md                      # Arquitectura y visión actual del producto
-├── src/                         # Frontend React 19 + TypeScript
-│   ├── main.tsx                 # Punto de entrada del cliente web
-│   ├── components/              # bookshelf/, command/, corkboard/, editor/, export/, shell/
-│   ├── editor/                  # Lienzo imperativo CodeMirror 6 y extensiones
-│   ├── ipc/bindings.ts          # Tipos generados automáticamente por tauri-specta
-│   ├── bridge/clioBridge.ts     # Único cliente autorizado hacia IPC
-│   ├── store/                   # Stores Zustand (app, workspace, editor, glue, export, spell…)
-│   ├── i18n/                    # 19 catálogos de idioma y cadena de respaldo
-│   ├── styles/tokens.css        # Tokens cromáticos, temas y escalado de zoom
-│   ├── assets/fonts/            # Tipografías OFL y licencias originales
-│   └── __tests__/               # 44 suites de pruebas Vitest
+├── CONTRIBUTING.md              # Guía de contribución (flujo SDD)
+├── LICENSE / THIRD-PARTY-LICENSES.md / SECURITY.md / CODE_OF_CONDUCT.md
+├── .github/workflows/build.yml  # Workflow oficial de compilación y release en GitHub
+├── src/                         # Frontend React 19 + TypeScript + Tailwind CSS v4
+│   ├── components/              # bookshelf/, command/, corkboard/, editor/, export/, help/, preferences/, shell/
+│   ├── editor/                  # CodeMirror 6, Markdown XL, tipografía inteligente, Vista continua
+│   ├── bridge/clioBridge.ts     # Único cliente autorizado hacia IPC (con fallback web)
+│   ├── ipc/bindings.ts          # Contratos TypeScript generados por tauri-specta
+│   ├── store/                   # Stores Zustand (app, workspace, workbenchView, editor, glue, export, inspector, spell)
+│   ├── i18n/                    # 19 catálogos de idioma (cobertura 100 % en es/en sin jerga opaca)
+│   ├── lib/                     # Catálogo único de atajos (shortcutsCatalog.ts) y bindings globales
+│   └── __tests__/               # 56 suites Vitest (+ setup.ts)
 ├── src-tauri/                   # Backend nativo Tauri v2 + Rust
-│   ├── Cargo.toml               # Manifiesto de crates Rust
-│   ├── tauri.conf.json          # Ventana, CSP y empaquetado de recursos
-│   ├── build.rs                 # AppManifest de permisos IPC
 │   ├── src/commands/            # app, workspace, export, spell, backup, import
-│   ├── src/services/            # 18 módulos + subpaquete export/ (PDF, EPUB, DOCX, etc.)
-│   ├── src/models/              # settings, workspace, export, stage6
+│   ├── src/services/            # 19 servicios + export/ (PDF, EPUB, DOCX, HTML, RTF, MD, TXT)
+│   ├── src/models/              # Modelos tipados serde + specta
 │   ├── capabilities/            # Permisos mínimos declarados (default.json)
-│   ├── resources/dictionaries/  # Diccionarios Hunspell abiertos (da, hu, uk + licencias)
-│   └── target/                  # Generada (.gitignore)
+│   └── resources/dictionaries/  # Diccionarios Hunspell abiertos
 ├── e2e/                         # Pruebas E2E Playwright
-├── docs/                        # Gobernanza SDD y contratos
+├── docs/                        # Gobernanza SDD, contratos y verificación
 │   ├── constitution.md          # Principios innegociables
-│   ├── contracts/               # ipc.md y state.md
-│   ├── reports/                 # iteration-0.md .. iteration-6.md
-│   ├── specs/                   # Índice y especificaciones por etapa
-│   ├── templates/               # Plantillas de fase SDD
-│   ├── landing.html             # Landing page estática del repositorio
-│   ├── debt-register.md         # Deuda técnica
-│   ├── unsafe-register.md       # Registro de bloques unsafe
-│   ├── error-taxonomy.md        # Taxonomía AppError serializable
-│   └── neo-retirement.md        # Registro histórico del retiro completo de neo/
-├── skills/                      # Guías SDD, UI-Skills y catálogo de habilidades
-├── stacks/tauri.md              # Directivas técnicas Tauri v2 + Rust + Frontend
-├── node_modules/                # Generada (.gitignore)
-└── dist/                        # Generada (.gitignore)
+│   ├── roadmap-v1.1.md          # Hoja de ruta progresiva (Bloques I–III y Checkpoints UI)
+│   ├── checkpoints/             # Guiones de prueba manual de UI (checkpoint-ui-1.md)
+│   ├── contracts/               # ipc.md, state.md, audit-v1.0-gaps.md
+│   ├── specs/                   # Especificaciones, planes técnicos y tareas (etapa-7..etapa-10)
+│   ├── reports/                 # Informes de Gate Fase 7 (iteration-0.md .. iteration-10.md)
+│   ├── debt-register.md         # Registro auditable de deuda técnica
+│   ├── unsafe-register.md       # Registro de bloques unsafe (0 activos)
+│   └── error-taxonomy.md        # Taxonomía AppError serializable
+└── skills/                      # SDD, UI-Skills, Build-and-Release-Policy y Autonomous-Workspace-Execution
 ```
-
-> **Nota sobre tamaño en disco:** `src-tauri/target/`, `node_modules/` y `dist/` están ignoradas en `.gitignore`. Para liberar caché de Rust, ejecuta `cargo clean --manifest-path src-tauri/Cargo.toml` sin afectar el código fuente.
 
 ---
 
-## 5. Puesta en Marcha y Comandos de Desarrollo
+## 5. Verificación Local y Política de Compilación (GitHub-Only Releases)
 
-### Requisitos previos
+### Requisitos previos para desarrollo y pruebas
 
 - **Node.js** 20 o superior y **npm**.
 - **Rust / Cargo** estable (edición 2021).
-- **WebView2** en Windows, o las dependencias WebKitGTK en Linux ([guía de Tauri](https://v2.tauri.app/start/prerequisites/)).
-- **MSVC Build Tools** en Windows.
+- **WebView2** en Windows o WebKitGTK en Linux ([prerrequisitos de Tauri v2](https://v2.tauri.app/start/prerequisites/)).
 
-### 1. Aplicación nativa de escritorio
+### Comandos permitidos de verificación local (Fases 6–7 SDD)
 
 ```bash
 npm install
-npm run tauri dev
-```
 
-Esto compila el backend Rust, inicia Vite y abre la ventana nativa sin bordes de 1024×640 mínimo.
-*(Si Vite informa que el puerto está ocupado, detén la otra instancia de `npm run dev`.)*
+# Frontend
+npm run typecheck   # TypeScript estricto (tsc --noEmit)
+npm test            # Suite Vitest (56 archivos)
+npm run build       # Validación del bundle web estático (tsc -b && vite build)
+npm run test:e2e    # Pruebas E2E Playwright
 
-### 2. Solo interfaz web (vista previa rápida)
-
-```bash
-npm run dev
-```
-
-Inicia Vite en el navegador; los comandos IPC no responden sin el host Tauri.
-
-### 3. Verificación y pruebas
-
-```bash
-npm run typecheck   # TypeScript estricto
-npm test            # Vitest
-npm run build       # Compilación de producción Vite
-npm run test:e2e    # Playwright
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+# Backend Rust
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-*El primer `cargo` descarga y compila cientos de crates; puede tardar varios minutos.*
+### Política de compilación final (`skills/Build-and-Release-Policy.md`)
+
+- **Las compilaciones finales y empaquetados (`.exe`, `.msi`, `.dmg`, `.AppImage`) se ejecutan manualmente en GitHub** mediante el workflow [`.github/workflows/build.yml`](./.github/workflows/build.yml) (activación manual por `workflow_dispatch` o al hacer `push` a la rama `release`).
+- Los agentes y desarrolladores locales verifican código, tipos, tests y bundle web estático antes de subir a GitHub, evitando gastar ciclos de CPU local en compilar instaladores de prueba ([Build-and-Release-Policy.md](./skills/Build-and-Release-Policy.md)).
 
 ---
 
-## 6. Estado de Madurez y Hoja de Ruta
+## 6. Estado de Madurez y Hoja de Ruta (`v1.0` → `v1.2`)
 
-| Versión / Hito | Estado | Qué incluye |
-|---|---|---|
-| `Pre-0.1.0` — Preparación SDD | `✅ Cerrada` | Visión y stack · metodología de 8 fases · constitución, contratos y registros · plan de retiro de `neo/`. |
-| `0.1.0-stage0` — Etapa 0 Cascarón | `✅ Cerrada` | Ventana Tauri sin bordes · 3 paneles + inspector · paleta `Ctrl/Cmd+K` · 3 temas · 19 idiomas · ajustes atómicos. |
-| `0.1.0-stage1` — Etapa 1 Motor de archivos | `✅ Cerrada` | Carpetas Markdown/YAML reales · vigilancia `notify` · índice `DashMap` · papelera del SO · protección *cloud placeholders*. |
-| `0.3.0-stage2` — Etapa 2 Lienzo `CodeMirror 6` | `✅ Cerrada` | Editor híbrido *Markdown XL* · tipografía inteligente · *Typewriter/Focus* · modo Vim · autoguardado atómico + rescate de conflictos. |
-| `0.4.0-stage3` — Etapa 3 Tres Paneles + Filtros + *Glue* | `✅ Cerrada` | Columnas redimensionables · lista virtualizada · Drag & Drop y seriación por carpeta · filtros inteligentes persistentes · Modo *Glue* y *Split at Cursor*. |
-| `0.5.0-stage4` — Etapa 4 Inspector + Corkboard + Split + Snapshots + Darlings | `✅ Cerrada` | Inspector de 4 pestañas · Tablero de Corcho · Editor Dividido editable · Snapshots con `@codemirror/merge` · bandeja lateral *Darlings*. |
-| `0.6.0-stage5` — Etapa 5 Motor Editorial + Quick Export Popover | `✅ Cerrada` | Quick Export Popover (`Ctrl/Cmd+6`) · PDF nativo (A4/Letter/KDP) · EPUB 3 · DOCX (OpenXML + Pandoc opcional) · HTML · RTF · Markdown/TextBundle/TextPack · TXT · citas `.bib` (APA 7/MLA/Chicago). |
-| **`1.0.0-stage6` — Etapa 6 Ortografía, Respaldos, Migrador NEO y Cierre** | `✅ Actual` | Ortografía nativa bajo demanda (`F7`, `spellbook`) · respaldos diarios `.zip` (14 días) · migrador NEO + importador `.docx`/`.txt`/`.md` · Estantería (*Bookshelf*) · zoom independiente · retiro definitivo de `neo/`. |
+| Versión / Etapa | Estado | Alcance principal |
+| :--- | :--- | :--- |
+| `v1.0.0-stage6` (Etapas 0–6) | `✅ Cerrada` | Cascarón Tauri, carpetas `.md` + YAML, CodeMirror 6, 3 paneles + filtros, Inspector/Tablero/Split/Versiones/Recortes, exportación en 7 formatos + citas `.bib`, ortografía `F7`, respaldos `.zip`, migrador NEO y retiro total de `neo/`. |
+| `v1.1.0-alpha.1` (Etapa 7) | `✅ Cerrada` | Estabilización crítica: clic único en barra superior, exportación multiformato reparada, carga perezosa padre → hijo, respaldo opt-in en streaming y alcance real de subcarpetas (`42/66`). |
+| `v1.1.0-alpha.2` (Etapa 8) | `✅ Cerrada` | **Estantería** orientada a la izquierda con redacción clara, inicio de sesión siempre limpio por privacidad y montaje paralelo multi-directorio con vista **Todas las hojas** unificada. |
+| `v1.1.0-beta.1` (Etapa 9) | `✅ Cerrada` | Barra de menús en segunda franja, modal de **Preferencias (`Ctrl+,`)**, cobertura `100 %` `en`/`es` sin Spanglish ni jerga opaca, paleta `Ctrl+K`/`Ctrl+O` guiada y referencia rápida `F1`. |
+| **`v1.1.0-rc.1` (Etapa 10)** | `✅ Actual` | **Tablero de tarjetas accionable:** bloqueo del menú nativo del navegador fuera de texto editable, menú contextual + botón `⋯` (11 acciones), barra integrada, secuenciación `Alt+Flechas`, renombrado `F2` y selección múltiple en lote (`Ctrl+clic` / `Shift+clic`). |
+| `v1.1.0` (Etapa 11) | `⚪ Planificada` | Búsqueda y reemplazo global con Regex, fusión de documentos (*Merge*), plantillas `.clio/templates/` y bandera YAML `incluir_en_compilacion`. |
+| `v1.2.0` (Etapa 12) | `⚪ Planificada` | Vista de esquema tabular (*Outliner*), Modo Poesía y múltiples pestañas/ventanas sincronizadas. |
 
-### Hecho vs. por hacer
-
-- [x] Documentación rectora, contratos y registros de gobernanza.
-- [x] Cascarón de interfaz con barra de título, paneles, atajos y temas (Etapa 0).
-- [x] Persistencia de ajustes con escritura atómica y recuperación (Etapa 0).
-- [x] Catálogos de 19 idiomas y fuentes con licencias preservadas (Etapa 0).
-- [x] Lectura de carpetas reales `.md` + YAML, índice en Rust y vigilancia de cambios (Etapa 1).
-- [x] Editor híbrido `CodeMirror 6` con *Markdown XL*, autoguardado atómico y resolución no destructiva de conflictos (Etapa 2).
-- [x] Paneles redimensionables, Drag & Drop/seriación, filtros inteligentes y Modo *Glue* (Etapa 3).
-- [x] Inspector de 4 pestañas, Corkboard, Split View, Snapshots y Darlings (Etapa 4).
-- [x] Exportación local desacoplada a PDF, EPUB 3, DOCX, HTML, RTF, Markdown/TextBundle/TextPack y TXT con citas `.bib` (Etapa 5).
-- [x] Corrector ortográfico local (`F7`), respaldos `.zip`, migrador NEO, importador `.docx`/`.txt`/`.md`, Estantería, zoom independiente y retiro total de `neo/` (Etapa 6).
-- [ ] Vistas verticales y móviles (`DEBT-001`, fase futura post-v1.0).
+Consulta el seguimiento detallado en [docs/roadmap-v1.1.md](./docs/roadmap-v1.1.md), el índice de especificaciones en [docs/specs/README.md](./docs/specs/README.md) y las guías en [docs/checkpoints/checkpoint-ui-1.md](./docs/checkpoints/checkpoint-ui-1.md).
 
 ---
 
-## 7. Documentación Relacionada
+## 7. Documentación y Gobernanza Relacionada
 
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — Cómo proponer cambios respetando el ciclo SDD.
-- [CHANGELOG.md](./CHANGELOG.md) — Historial técnico y retiros de `neo/` por iteración.
-- [AGENTS.md](./AGENTS.md) — Reglas de oro e invariantes para desarrolladores y agentes IA.
-- [Clio.md](./Clio.md) — Visión ejecutiva, stack y plan de las etapas 0 a 6.
-- [docs/constitution.md](./docs/constitution.md) — Principios innegociables de producto y calidad.
-- [docs/debt-register.md](./docs/debt-register.md) — Deuda técnica explícita y su iteración objetivo.
-- [LICENSE](./LICENSE) — MIT; atribuciones en [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
-- [NEO](https://github.com/hughhowey/neo) — Proyecto original de Hugh Howey que inspira la semilla de Clio.
+- [Clio.md](./Clio.md) — Arquitectura y visión del producto.
+- [CHANGELOG.md](./CHANGELOG.md) — Historial completo de cambios por iteración.
+- [docs/roadmap-v1.1.md](./docs/roadmap-v1.1.md) — Roadmap progresivo con bloques y checkpoints manuales.
+- [docs/specs/README.md](./docs/specs/README.md) — Índice de especificaciones, planes técnicos y tareas por etapa.
+- [docs/debt-register.md](./docs/debt-register.md) — Deuda técnica explícita, liquidadas (`DEBT-002`–`DEBT-009`, `DEBT-012`) y pendientes (`DEBT-001`, `DEBT-010`, `DEBT-011`).
+- [AGENTS.md](./AGENTS.md) · [CONTRIBUTING.md](./CONTRIBUTING.md) · [docs/constitution.md](./docs/constitution.md) — Reglas SDD y contribución.
+- [skills/Build-and-Release-Policy.md](./skills/Build-and-Release-Policy.md) · [skills/Autonomous-Workspace-Execution.md](./skills/Autonomous-Workspace-Execution.md) — Políticas de compilación en GitHub y ejecución autónoma portable.
+- [LICENSE](./LICENSE) · [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md) — Licencia MIT y atribuciones abiertas (semilla original [NEO](https://github.com/hughhowey/neo) de Hugh Howey).
