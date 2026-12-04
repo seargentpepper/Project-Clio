@@ -18,3 +18,6 @@ Thumbs.db
 # Entorno
 .env
 .env.*
+
+# Datos locales sensibles (no subir a GitHub)
+stitch_ui_clone_app/stitch_ui_clone_app/ulysses_mobile_ui_principal/Scrivener/

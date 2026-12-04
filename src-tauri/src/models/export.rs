@@ -20,9 +20,11 @@ pub enum ExportFormat {
 #[serde(rename_all = "snake_case")]
 pub enum ExportStyleId {
     #[default]
+    #[serde(rename = "academic_apa_7")]
     AcademicApa7,
     AcademicMla,
     AcademicChicago,
+    #[serde(rename = "novel_print_6x_9")]
     NovelPrint6x9,
     ManuscriptShunn,
     MinimalistEssay,
@@ -39,9 +41,13 @@ pub enum PaperSize {
     Letter,
     Legal,
     Executive,
+    #[serde(rename = "kdp_5x_8")]
     Kdp5x8,
+    #[serde(rename = "kdp_52_5x_8")]
     Kdp525x8,
+    #[serde(rename = "kdp_5_5x_85")]
     Kdp55x85,
+    #[serde(rename = "kdp_6x_9")]
     Kdp6x9,
 }
 

@@ -8,10 +8,13 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../../i18n';
+import { useAppStore } from '../../store/appStore';
 import { useSpellStore } from '../../store/spellStore';
 
 export function SpellcheckBar() {
+  const locale = useAppStore((s) => s.locale);
   const active = useSpellStore((s) => s.active);
+  void locale;
   const checking = useSpellStore((s) => s.checking);
   const lang = useSpellStore((s) => s.lang);
   const availableLanguages = useSpellStore((s) => s.availableLanguages);

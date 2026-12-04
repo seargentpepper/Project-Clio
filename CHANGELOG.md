@@ -4,6 +4,85 @@ Todos los cambios notables del proyecto, requisitos cubiertos por iteración y r
 
 ---
 
+## [1.1.0-rc.1] — 2026-12-03 (Iteración 10 — Etapa 10 Completada: Tablero de Tarjetas Accionable, Menú Contextual y Lote)
+
+### Añadido y Corregido (`src-tauri/` y `src/`)
+- **Comandos IPC Posicionales (`REQ-1002`, `REQ-1003`):**
+  - Implementados `fs_duplicate_sheet` y `fs_create_sheet_after` en [workspace_service.rs](src-tauri/src/services/workspace_service.rs) y [commands/workspace.rs](src-tauri/src/commands/workspace.rs) dentro de `spawn_blocking`, con escritura atómica, actualización inmediata de `.order.json`, soporte multi-raíz, capabilities (`47` comandos `v1` activos en [docs/contracts/ipc.md](docs/contracts/ipc.md)) y paridad en [clioBridge.ts](src/bridge/clioBridge.ts).
+- **Supresión Quirúrgica del Menú Nativo y Menú Contextual Propio (`REQ-1001`, `REQ-1002`, `REQ-1004`):**
+  - Añadido bloqueo de `contextmenu` fuera de campos editables de texto en [AppShell.tsx](src/components/shell/AppShell.tsx).
+  - Creado [CardContextMenu.tsx](src/components/corkboard/CardContextMenu.tsx) accesible con clic derecho, botón `⋯` y `Shift+F10`, ofreciendo las 11 acciones (*Abrir en editor, Abrir en vista dividida, Nueva tarjeta después, Duplicar hoja, Secuenciar ▸, Mover a carpeta ▸ con guardado previo, Estado ▸, Renombrar, Guardar versión, Exportar esta hoja… y Mover a papelera*).
+- **Barra Integrada, Secuenciación sin Arrastre, `F2` y Selección en Lote (`REQ-1003`, `REQ-1005`, `REQ-1006`, `REQ-1007`):**
+  - Actualizado [CorkboardView.tsx](src/components/corkboard/CorkboardView.tsx) con barra superior integrada (`+ Nueva tarjeta`, criterio de orden, *Fijar orden actual como manual*, *Incluir subcarpetas*), atajos `Alt+Flechas` con flujo directo *Fijar orden actual como manual y aplicar*, renombrado en línea `F2` y selección múltiple (`Ctrl+clic` / `Shift+clic`) con barra de acciones en lote en [workspaceStore.ts](src/store/workspaceStore.ts), [workbenchViewStore.ts](src/store/workbenchViewStore.ts) y [exportStore.ts](src/store/exportStore.ts).
+
+### Deuda Liquidada y Documentación (`docs/`)
+- Publicado [docs/reports/iteration-10.md](docs/reports/iteration-10.md) (**56/56** Rust, **93/93** Vitest en **56/56** archivos, `0` fallos en auditorías) y marcada como `PAGADA (Iteración 10)` la deuda `DEBT-009` en [docs/debt-register.md](docs/debt-register.md).
+
+---
+
+## [1.1.0-beta.1] — 2026-12-03 (Iteración 9 — Etapa 9 Completada: Barra de Menús, Preferencias `Ctrl+,`, Cero Spanglish y Paleta Guiada)
+
+### Añadido y Corregido (`src/`)
+- **Barra de Menús Homologada en Segunda Franja (`REQ-901`, `REQ-902`):**
+  - Creado [MenuBar.tsx](src/components/shell/MenuBar.tsx) con las 6 categorías (**Archivo, Edición, Marcado, Visualización, Proyecto, Ayuda**), navegación completa por teclado (`←`/`→`/`↑`/`↓`/`Enter`/`Escape`), atajos alineados a la derecha desde [shortcutsCatalog.ts](src/lib/shortcutsCatalog.ts) y estado deshabilitado cuando falta hoja o carpeta editable, integrado en [AppShell.tsx](src/components/shell/AppShell.tsx).
+  - Extendidos [editorActions.ts](src/editor/editorActions.ts) y [EditorCanvas.tsx](src/editor/EditorCanvas.tsx) con acciones reales de edición y formato Markdown (`undo`, `redo`, `openFindInSheet`, `pastePlainText`, `focusEditor`, encabezados `H1`–`H6`, formato en línea, listas, bloques e inserciones).
+  - Homologados los tooltips de [TitleBar.tsx](src/components/shell/TitleBar.tsx) y los atajos globales `Ctrl+,`, `F1`, `Ctrl+O` y `Ctrl+N` en [shortcuts.ts](src/lib/shortcuts.ts) sin interceptar atajos de edición del sistema operativo.
+- **Ventana Modal de Preferencias `Ctrl+,` (`REQ-903`):**
+  - Creado [PreferencesModal.tsx](src/components/preferences/PreferencesModal.tsx) con 4 pestañas accesibles por teclado (*General e idioma*, *Apariencia y tipografía*, *Editor*, *Respaldos y carpetas*), selector inmediato de los 19+ idiomas, guardado atómico vía `settings_update` y aviso no bloqueante en fallo de disco.
+- **Cero Spanglish, Términos Naturales y Reactividad Inmediata (`REQ-904`, `REQ-905`):**
+  - Completadas al `100 %` las traducciones activas en [es.json](src/i18n/locales/es.json) y [en.json](src/i18n/locales/en.json); eliminadas cadenas legadas `About NEO` / `Quit NEO` en todos los idiomas y sustituida jerga opaca (*Corkboard / Glue / Darlings / Snapshots*) por términos naturales (*Tablero de tarjetas / Vista continua / Recortes guardados / Versiones guardadas*).
+  - Conectados todos los componentes montados y las comillas tipográficas CM6 (`EditorCanvas.tsx` y `GlueSheetEditor.tsx`) de forma reactiva al cambio de `locale`.
+- **Paleta Guiada `Ctrl+K` / `Ctrl+O` y Referencia Rápida `F1` (`REQ-906`, `REQ-907`):**
+  - Rediseñado [CommandPalette.tsx](src/components/command/CommandPalette.tsx) con encabezados localizados, descripciones breves en lenguaje natural, filtro preciso por tokens, búsqueda de hojas/carpetas en raíces montadas y estado vacío con recuperación.
+  - Creado [QuickReferenceModal.tsx](src/components/help/QuickReferenceModal.tsx) (`F1` y diálogo *Acerca de Clio*) con restauración automática del foco al editor activo al cerrarse.
+
+### Deuda Liquidada y Documentación (`docs/`)
+- Publicado informe de validación [docs/reports/iteration-9.md](docs/reports/iteration-9.md) (**54/54** pruebas Rust, **87/87** Vitest en **53/53** archivos, `0` errores `typecheck`, build Vite OK, `6/6` auditorías transversales) y marcadas como `PAGADA (Iteración 9)` las deudas `DEBT-007` y `DEBT-008` en [docs/debt-register.md](docs/debt-register.md).
+
+---
+
+## [1.1.0-alpha.2] — 2026-12-03 (Iteración 8 — Etapa 8 Completada: Estantería a la Izquierda y Sesión Multi-Directorio Temporal)
+
+### Añadido y Corregido (`src-tauri/` y `src/`)
+- **Estantería Orientada a la Izquierda y Redacción Clara (`REQ-801`, `REQ-802`, `REQ-807`):**
+  - Trasladado `titlebar-bookshelf-btn` al bloque izquierdo de controles (`titlebar-left-controls`) en [TitleBar.tsx](src/components/shell/TitleBar.tsx) y añadidos accesos en [LibrarySidebar.tsx](src/components/shell/LibrarySidebar.tsx) y estado vacío de [EditorStage.tsx](src/components/shell/EditorStage.tsx).
+  - Rediseñado [BookshelfOverlay.tsx](src/components/bookshelf/BookshelfOverlay.tsx) con subtítulo explicativo del propósito de la Estantería, separación visual **En esta sesión** vs **Recientes**, acciones localizadas explícitas (*Añadir a esta sesión*, *Abrir en solitario*, *Soltar de la sesión*, *Quitar del historial*), estado vacío guiado y borrado no destructivo del historial mediante `SettingsPatch.recent_workspaces` (`DEBT-012`).
+- **Inicio de Sesión Limpio por Privacidad (`REQ-804`, `appStore.ts`):**
+  - Eliminada la auto-restauración de `last_workspace_path` en `hydrateFromBootstrap` (`0` carpetas montadas ni vigiladas automáticamente al arrancar), conservando los accesos recientes a un clic desde Estantería.
+- **Sesión Multi-Directorio Paralela y Vigilancia Independiente (`REQ-803`, `REQ-805`, `REQ-806`):**
+  - Evolucionado [workspace_service.rs](src-tauri/src/services/workspace_service.rs) con múltiples `MountedRootState`, detección de duplicado/solapamiento y liberación individual, junto con [workspace_watcher.rs](src-tauri/src/services/workspace_watcher.rs) manteniendo un `Debouncer` filtrado por cada `root_id`.
+  - Registrados 3 nuevos comandos IPC `v1` (`workspace_mount_folder`, `workspace_unmount_folder`, `workspace_list_mounted`) en `spawn_blocking` con sus capabilities y bindings `tauri-specta` (`45` comandos activos en [docs/contracts/ipc.md](docs/contracts/ipc.md)).
+  - Implementado protocolo atómico de *flush* previo al soltar cada raíz (`unmountFolder` en [workspaceStore.ts](src/store/workspaceStore.ts), cubriendo editor principal, vista dividida y Modo Pegado) abortando el desmontaje si falla algún guardado y preservando `.md`, cabeceras YAML y `.clio/` en disco.
+- **Vista «Todas las hojas» Unificada y Aislamiento de Homónimos (`REQ-808`):**
+  - Direccionamiento interno calificado `root::<root_id>::<inner_rel>` en [path_guard.rs](src-tauri/src/services/path_guard.rs) con cero prefijos escritos en disco, insignias `<Raíz>` / `<Raíz / subcarpeta>` en [SheetListPane.tsx](src/components/shell/SheetListPane.tsx) y [CorkboardView.tsx](src/components/corkboard/CorkboardView.tsx), y guardia de arrastre entre raíces distintas en [AppShell.tsx](src/components/shell/AppShell.tsx).
+
+### Deuda Liquidada y Documentación (`docs/`)
+- Publicado informe de validación [docs/reports/iteration-8.md](docs/reports/iteration-8.md) (**54/54** pruebas Rust, **68/68** Vitest, `45/45` contratos IPC, `0` fallos en auditorías) y marcada como `PAGADA (Iteración 8)` la deuda `DEBT-012` en [docs/debt-register.md](docs/debt-register.md).
+
+---
+
+## [1.1.0-alpha.1] — 2026-12-03 (Iteración 7 — Etapa 7 Completada: Estabilización Crítica)
+
+### Corregido y Añadido (`src-tauri/` y `src/`)
+- **Barra Superior con Clic Único Real (`REQ-701`, `TitleBar.tsx`):**
+  - Corregido `isInteractiveTarget` para reconocer `Element` (cubriendo `<svg>` / `<path>` internos de `lucide-react`), eliminando el doble clic forzoso y el arrastre/maximizado accidental al pulsar controles de barra superior (`DEBT-003`).
+- **Exportación Real Multi-Formato y «Markdown limpio» (`REQ-702`, `REQ-703`, `models/export.rs`, `exportStore.ts`, `QuickExportPopover.tsx`):**
+  - Alineados `#[serde(rename = "...")]` en `ExportStyleId` y `PaperSize` con `src/ipc/bindings.ts`, restaurando previsualización y exportación real para **PDF, DOCX, EPUB, HTML, RTF, Markdown limpio y Texto plano** (`DEBT-004`).
+  - Añadido `formatExportIpcError` + `try/catch` defensivo evitando bloqueos en *«Generating preview…»*, y renombrada la pestaña Markdown como **«Markdown limpio»** (*Clean Markdown*) con explicación de limpieza de YAML y comentarios privados.
+- **Protección de RAM en Carpetas Mixtas y Respaldo `.zip` Opt-In (`REQ-705`, `REQ-706`, `backup_service.rs`, `workspace_watcher.rs`, `models/settings.rs`):**
+  - Refactorizado `create_backup` a escritura en streaming directo a disco sobre `NamedTempFile` (`BufReader` + `std::io::copy`) con allowlist estricta del proyecto (`.md`, `.markdown`, `.bib`, `.order.json`, `.clio/` salvo backups/snapshots, e imágenes `<= 15 MiB`), excluyendo multimedia y ejecutables (`video.mp4`, `.exe`, `.bin`, etc.) (`DEBT-005`).
+  - Filtrado previo de binarios en `WorkspaceWatcher` antes de `fs::read()` y actualización incremental de índice en `WorkspaceService` eliminando re-escaneos totales al guardar o mutar archivos.
+  - Política *opt-in* por workspace (`backup_enabled_workspaces` + `hide_empty_folders` en `UserSettings` / `SettingsPatch`): abrir una carpeta no autorizada muestra un aviso no bloqueante con botón explícito para activar su respaldo diario.
+- **Navegación Padre → Hijo, Árbol Colapsado y Conmutador «Incluir subcarpetas» (`REQ-704`, `REQ-707`, `REQ-708`):**
+  - Nuevo comando IPC `v1` `workspace_load_folder(folder_rel_path, recursive)` en `spawn_blocking` + `FolderNode.loaded`: `workspace_open` realiza conteo ligero de subcarpetas leyendo únicamente cuerpos `.md` raíz.
+  - Árbol lateral (`LibrarySidebar.tsx`) colapsado por defecto con contador dual (`directas / totales`), carga bajo clic/expansión y botón persistido para ocultar carpetas vacías sin `.md`.
+  - Lista (`SheetListPane.tsx`) y Tablero (`CorkboardView.tsx`) muestran hojas directas por defecto y habilitan el conmutador **«Incluir subcarpetas»** con insignias de subcarpeta de origen (`DEBT-006`).
+
+### Deuda Liquidada y Documentación (`docs/`)
+- Publicado informe de validación [docs/reports/iteration-7.md](docs/reports/iteration-7.md) (**49/49** pruebas Rust, **59/59** Vitest, `0` fallos en auditorías transversales) y marcadas como `PAGADA (Iteración 7)` las deudas `DEBT-003`–`DEBT-006` en [docs/debt-register.md](docs/debt-register.md).
+
+---
+
 ## [1.0.0-stage6] — 2026-11-29 (Iteración 6 — Etapa 6 Completada y Retiro Definitivo de `neo/`)
 
 ### Añadido (`clio/`)

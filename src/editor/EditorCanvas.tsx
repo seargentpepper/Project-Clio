@@ -1,4 +1,5 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands';
+import { openSearchPanel } from '@codemirror/search';
 import { markdown } from '@codemirror/lang-markdown';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -14,7 +15,13 @@ import { searchExtension, vimModeExtension } from './extensions/searchAndVim';
 import { smartTypographyExtension } from './extensions/smartTypography';
 import { setSpellMarksEffect, spellcheckExtension } from './extensions/spellcheck';
 import { focusModeExtension, typewriterModeExtension } from './extensions/typewriterFocus';
-import { registerEditorActions } from './editorActions';
+import {
+  type BlockStyleKind,
+  type InlineFormatKind,
+  type InsertElementKind,
+  type ListKind,
+  registerEditorActions,
+} from './editorActions';
 import { registerSplitAtCursorHandler } from './splitAction';
 
 interface EditorCanvasProps {
@@ -162,6 +169,154 @@ export const EditorCanvas = memo(function EditorCanvas({ relPath }: EditorCanvas
         view.dispatch({
           effects: setSpellMarksEffect.of(ranges),
         });
+      },
+      undo: () => {
+        if (useEditorStore.getState().readOnly) return false;
+        view.focus();
+        return undo(view);
+      },
+      redo: () => {
+        if (useEditorStore.getState().readOnly) return false;
+        view.focus();
+        return redo(view);
+      },
+      openFindInSheet: () => {
+        view.focus();
+        return openSearchPanel(view);
+      },
+      pastePlainText: async () => {
+        if (useEditorStore.getState().readOnly) return false;
+        try {
+          const text = await navigator.clipboard?.readText?.();
+          if (typeof text !== 'string') return false;
+          const { from, to } = view.state.selection.main;
+          view.dispatch({
+            changes: { from, to, insert: text },
+            selection: { anchor: from + text.length },
+          });
+          view.focus();
+          return true;
+        } catch {
+          toast.info(t('Clipboard unavailable for plain-text paste'), { duration: 3000 });
+          return false;
+        }
+      },
+      focusEditor: () => {
+        view.focus();
+        return true;
+      },
+      applyHeading: (level: 1 | 2 | 3 | 4 | 5 | 6) => {
+        if (useEditorStore.getState().readOnly) return false;
+        const line = view.state.doc.lineAt(view.state.selection.main.head);
+        const stripped = line.text.replace(/^#{1,6}\s+/, '');
+        const prefix = `${'#'.repeat(level)} `;
+        const nextText = line.text.startsWith(prefix) ? stripped : `${prefix}${stripped}`;
+        view.dispatch({
+          changes: { from: line.from, to: line.to, insert: nextText },
+          selection: { anchor: line.from + nextText.length },
+        });
+        view.focus();
+        return true;
+      },
+      toggleInlineFormat: (kind: InlineFormatKind) => {
+        if (useEditorStore.getState().readOnly) return false;
+        const markers: Record<InlineFormatKind, string> = {
+          bold: '**',
+          italic: '*',
+          highlight: '==',
+          strike: '~~',
+          code: '`',
+        };
+        const marker = markers[kind];
+        const { from, to } = view.state.selection.main;
+        const selected = view.state.doc.sliceString(from, to);
+        if (
+          selected.startsWith(marker) &&
+          selected.endsWith(marker) &&
+          selected.length >= marker.length * 2
+        ) {
+          const unwrapped = selected.slice(marker.length, selected.length - marker.length);
+          view.dispatch({
+            changes: { from, to, insert: unwrapped },
+            selection: { anchor: from, head: from + unwrapped.length },
+          });
+        } else {
+          const wrapped = `${marker}${selected}${marker}`;
+          const cursorPos = selected.length === 0 ? from + marker.length : from + wrapped.length;
+          view.dispatch({
+            changes: { from, to, insert: wrapped },
+            selection: { anchor: cursorPos },
+          });
+        }
+        view.focus();
+        return true;
+      },
+      toggleList: (kind: ListKind) => {
+        if (useEditorStore.getState().readOnly) return false;
+        const line = view.state.doc.lineAt(view.state.selection.main.head);
+        const prefixes: Record<ListKind, string> = {
+          bullet: '- ',
+          ordered: '1. ',
+          task: '- [ ] ',
+        };
+        const prefix = prefixes[kind];
+        const stripped = line.text.replace(/^(\s*(?:- \[[ xX]\] |- |\d+\. ))/, '');
+        const nextText = line.text.startsWith(prefix) ? stripped : `${prefix}${stripped}`;
+        view.dispatch({
+          changes: { from: line.from, to: line.to, insert: nextText },
+          selection: { anchor: line.from + nextText.length },
+        });
+        view.focus();
+        return true;
+      },
+      applyBlockStyle: (kind: BlockStyleKind) => {
+        if (useEditorStore.getState().readOnly) return false;
+        const { from, to } = view.state.selection.main;
+        if (kind === 'quote') {
+          const line = view.state.doc.lineAt(from);
+          const nextText = line.text.startsWith('> ') ? line.text.slice(2) : `> ${line.text}`;
+          view.dispatch({
+            changes: { from: line.from, to: line.to, insert: nextText },
+            selection: { anchor: line.from + nextText.length },
+          });
+        } else if (kind === 'codeblock') {
+          const selected = view.state.doc.sliceString(from, to);
+          const block = `\n\`\`\`\n${selected}\n\`\`\`\n`;
+          view.dispatch({
+            changes: { from, to, insert: block },
+            selection: { anchor: from + 5 },
+          });
+        } else {
+          const hr = '\n---\n';
+          view.dispatch({
+            changes: { from, to, insert: hr },
+            selection: { anchor: from + hr.length },
+          });
+        }
+        view.focus();
+        return true;
+      },
+      insertElement: (kind: InsertElementKind) => {
+        if (useEditorStore.getState().readOnly) return false;
+        const { from, to } = view.state.selection.main;
+        const selected = view.state.doc.sliceString(from, to);
+        const templates: Record<InsertElementKind, { text: string; offset: number }> = {
+          link: { text: `[${selected || 'texto'}](https://)`, offset: selected ? 3 : 1 },
+          image: { text: `![${selected || 'imagen'}](ruta)`, offset: 2 },
+          footnote: { text: `[^1]\n\n[^1]: ${selected || 'nota'}`, offset: 4 },
+          comment: { text: `%%${selected}%%`, offset: 2 },
+          table: {
+            text: `\n| Columna 1 | Columna 2 |\n| --- | --- |\n| Celda | Celda |\n`,
+            offset: 3,
+          },
+        };
+        const tpl = templates[kind];
+        view.dispatch({
+          changes: { from, to, insert: tpl.text },
+          selection: { anchor: from + tpl.offset },
+        });
+        view.focus();
+        return true;
       },
     });
 

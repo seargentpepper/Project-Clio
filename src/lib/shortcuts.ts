@@ -1,4 +1,5 @@
 import { triggerSplitAtCursor } from '../editor/splitAction';
+import { t } from '../i18n';
 import { useAppStore } from '../store/appStore';
 import { useEditorStore } from '../store/editorStore';
 import { useExportStore } from '../store/exportStore';
@@ -6,6 +7,7 @@ import { useGlueStore } from '../store/glueStore';
 import { useInspectorStore } from '../store/inspectorStore';
 import { useSpellStore } from '../store/spellStore';
 import { useWorkbenchViewStore } from '../store/workbenchViewStore';
+import { useWorkspaceStore } from '../store/workspaceStore';
 
 /**
  * Ported from NEO's battle-tested international keyboard helper:
@@ -34,6 +36,14 @@ function keyDigit(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
 
 export function bindGlobalShortcuts(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
+    // F1: Quick Reference modal
+    if (event.key === 'F1' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      const state = useAppStore.getState();
+      state.setQuickReferenceOpen(!state.quickReferenceOpen);
+      return;
+    }
+
     // F7: On-demand spellcheck pass (zero red squiggles while writing)
     if (event.key === 'F7' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       event.preventDefault();
@@ -43,6 +53,14 @@ export function bindGlobalShortcuts(): () => void {
 
     const hasPrimaryMod = event.ctrlKey || event.metaKey;
     if (!hasPrimaryMod || event.altKey) return;
+
+    // Ctrl/Cmd+, : Open or toggle Preferences modal
+    if (!event.shiftKey && (event.key === ',' || event.code === 'Comma')) {
+      event.preventDefault();
+      const state = useAppStore.getState();
+      state.setPreferencesOpen(!state.preferencesOpen);
+      return;
+    }
 
     // Independent editor zoom shortcuts: Ctrl/Cmd++, Ctrl/Cmd+-, Ctrl/Cmd+0
     if (event.key === '+' || event.key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd') {
@@ -102,6 +120,22 @@ export function bindGlobalShortcuts(): () => void {
     }
 
     const letter = keyLetter(event);
+    if (letter === 'n' && !event.shiftKey) {
+      const ws = useWorkspaceStore.getState();
+      if (ws.mountedRoots.length > 0 || ws.snapshot) {
+        event.preventDefault();
+        const targetFolder =
+          ws.selectedFolderRelPath ??
+          (ws.mountedRoots[0]?.root_id ? `root::${ws.mountedRoots[0].root_id}::` : '');
+        void ws.createSheet(targetFolder, t('Untitled Sheet'));
+      }
+      return;
+    }
+    if (letter === 'o' && !event.shiftKey) {
+      event.preventDefault();
+      useAppStore.getState().openCommandPalette('documents');
+      return;
+    }
     if (letter === 'k' && event.shiftKey) {
       event.preventDefault();
       const rel = useEditorStore.getState().relPath;

@@ -4,153 +4,509 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Clio — Estudio de escritura local y de código abierto</title>
+  <title>Clio: Escritura local, gratuita y sin nube. Tu manuscrito, tu disco.</title>
   <meta name="description"
     content="Clio: estudio de escritura local, gratuito y multiplataforma. Tres paneles, Markdown híbrido, Corkboard y exportación desacoplada. Tauri v2 + Rust + React 19.">
   <style>
     :root {
-      --bg: #faf7f0;
-      --fg: #22201c;
-      --muted: #6b665c;
-      --accent: #b7410e;
-      --card: #fff;
-      --line: #e4ddcf;
-    }
+  --bg: #0a0a0c;
+  --fg: #e8e6eb;
+  --muted: #9896a1;
+  --accent: #7c4dff;
+  --card: #131316;
+  --line: #2a2a30;
+}
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #17161a;
-        --fg: #ece8df;
-        --muted: #a29d92;
-        --card: #201f24;
-        --line: #33313a;
-      }
-    }
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f5f7;
+    --fg: #1d1d1f;
+    --muted: #86868b;
+    --accent: #0071e3;
+    --card: #ffffff;
+    --line: #d2d2d7;
+  }
+}
 
     * {
       box-sizing: border-box;
     }
 
     body {
-      margin: 0;
-      font: 17px/1.6 Georgia, "Times New Roman", serif;
-      background: var(--bg);
-      color: var(--fg);
-    }
+  margin: 0;
+  font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
 
-    main,
-    header,
-    footer {
-      max-width: 880px;
-      margin: 0 auto;
-      padding: 0 1.25rem;
-    }
+main,
+header,
+footer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 clamp(1.5rem, 4vw, 2rem);
+}
 
-    header {
-      padding-top: 4.5rem;
-      padding-bottom: 2rem;
-    }
+header {
+  padding-top: clamp(3rem, 8vw, 6rem);
+  padding-bottom: 1.5rem;
+}
 
-    h1 {
-      font-size: 3.2rem;
-      margin: 0 0 .5rem;
-      letter-spacing: -.02em;
-    }
+h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  margin: 0 0 .75rem;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+}
 
-    h2 {
-      margin-top: 3rem;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: .4rem;
-    }
+h2 {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .5rem;
+  font-size: clamp(1.25rem, 3vw, 1.5rem);
+}
 
-    p.lead {
-      font-size: 1.25rem;
-      color: var(--muted);
-      max-width: 42rem;
-    }
+p.lead {
+  font-size: clamp(1.125rem, 2.5vw, 1.25rem);
+  color: var(--muted);
+  max-width: 60ch;
+  line-height: 1.6;
+}
 
-    a {
-      color: var(--accent);
-    }
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .1em;
+}
 
-    .btn {
-      display: inline-block;
-      padding: .6rem 1.1rem;
-      border-radius: 6px;
-      background: var(--accent);
-      color: #fff;
-      text-decoration: none;
-      font-family: system-ui, sans-serif;
-      margin: .25rem .5rem .25rem 0;
-    }
+a:hover {
+  text-decoration-thickness: 2px;
+}
 
-    .btn.alt {
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid var(--accent);
-    }
+    
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .75rem 1.25rem;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  transition: transform .15s ease, box-shadow .2s ease;
+  margin: .5rem;
+}
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 1rem;
-    }
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(124,77,255,.25);
+}
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 1rem 1.2rem;
-    }
+.btn.alt {
+  background: transparent;
+  color: var(--accent);
+  border: 1.5px solid var(--accent);
+}
 
-    .card h3 {
-      margin: .2rem 0 .4rem;
-      font-size: 1.05rem;
-    }
+.btn.alt:hover {
+  background: var(--accent);
+  color: #fff;
+}
 
-    .card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: .95rem;
-    }
+    
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: clamp(1rem, 3vw, 1.5rem);
+}
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: system-ui, sans-serif;
-      font-size: .95rem;
-    }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(1.25rem, 3vw, 1.5rem);
+  transition: border-color .2s ease, transform .2s ease;
+}
 
-    th,
-    td {
-      text-align: left;
-      padding: .55rem .6rem;
-      border-bottom: 1px solid var(--line);
-      vertical-align: top;
-    }
+.card:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+}
 
-    .status {
-      font-weight: 600;
-      white-space: nowrap;
-    }
+.card h3 {
+  margin: 0 0 .6rem;
+  font-size: clamp(1rem, 2.5vw, 1.1rem);
+  font-weight: 600;
+}
 
-    code {
-      background: var(--card);
-      border: 1px solid var(--line);
-      padding: .05rem .35rem;
-      border-radius: 4px;
-      font-size: .9em;
-    }
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .95rem;
+  line-height: 1.6;
+}
 
-    pre {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 1rem;
-      overflow-x: auto;
-    }
+.table-container {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
 
-    footer {
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: system-ui, sans-serif;
+  font-size: .95rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: .75rem .8rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 1.25rem;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 1.25rem;
+}
+
+.status {
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Scroll animations and marquee effects */
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-30px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .7; }
+}
+
+/* Intersection Observer for scroll-triggered animations */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity .6s ease, transform .6s ease;
+}
+
+.scroll-reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Marquee container */
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.marquee-content {
+  display: inline-block;
+  animation: marquee 25s linear infinite;
+}
+
+.marquee-content:hover {
+  animation-play-state: paused;
+}
+
+/* Smooth scrolling for sections */
+section {
+  scroll-margin-top: clamp(4rem, 8vw, 6rem);
+}
+
+/* Card hover effects with subtle motion */
+.card {
+  transition: border-color .25s ease, transform .3s cubic-bezier(.2,.9,.16,1), box-shadow .25s ease;
+}
+
+.card:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(124,77,255,.12);
+}
+
+/* Status badge animation */
+.status::before {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Profile carousel - vertical scroll with fade */
+.profile-list {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 2rem);
+}
+
+.profile-item {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.profile-item.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Smooth table row reveal */
+tr {
+  opacity: 0;
+  transform: translateX(-20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+tr.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Pre/code fade-in */
+pre {
+  animation: fadeInUp .6s ease forwards;
+}
+
+/* Button ripple effect */
+.btn::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255,255,255,.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.btn:active::after {
+  width: 200px;
+  height: 200px;
+  animation: ripple .6s ease-out;
+}
+
+@keyframes ripple {
+  to { width: 300px; height: 300px; opacity: 0; }
+}
+
+/* Horizontal carousel for "How it works" section */
+.carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  gap: clamp(1.5rem, 4vw, 2rem);
+  padding: clamp(1rem, 3vw, 1.5rem) 0;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-item {
+  flex: 0 0 calc(50% - 1rem);
+  scroll-snap-align: center;
+  opacity: 0;
+  transform: translateX(20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.carousel-item.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Step-by-step vertical timeline */
+.step-list {
+  position: relative;
+  padding-left: clamp(2rem, 6vw, 3rem);
+}
+
+.step-list::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--line);
+}
+
+.step-item {
+  position: relative;
+  margin-bottom: clamp(2.5rem, 6vw, 3.5rem);
+  padding-left: clamp(1.5rem, 4vw, 2rem);
+}
+
+.step-item::before {
+  content: '';
+  position: absolute;
+  left: -2.75rem;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.step-item::after {
+  content: '';
+  position: absolute;
+  left: -2.75rem;
+  top: 8px;
+  width: 4px;
+  height: calc(100% + 1.5rem);
+  background: var(--line);
+}
+
+.step-item:last-child::after {
+  height: calc(100% - 2.5rem);
+}
+
+.step-item h3 {
+  margin: .5rem 0;
+  font-size: clamp(1.1rem, 2.8vw, 1.2rem);
+}
+
+.step-item p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* Documentation links carousel */
+.doc-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: clamp(1rem, 3vw, 1.5rem);
+}
+
+.doc-link-card {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.doc-link-card.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.doc-link-card a {
+  display: block;
+  padding: clamp(.75rem, 2vw, 1rem);
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color .2s ease, transform .2s ease;
+}
+
+.doc-link-card a:hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+}
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Parallax effect for hero */
+header {
+  background: linear-gradient(135deg, var(--bg) 0%, rgba(124,77,255,.05) 100%);
+}
+
+@media (prefers-color-scheme: light) {
+  header {
+    background: linear-gradient(135deg, var(--bg) 0%, rgba(0,113,227,.05) 100%);
+  }
+}
+
+/* Floating animation for hero text */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+header .lead {
+  animation: float 4s ease-in-out infinite;
+}
+
+/* Progress bar for scroll position */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--line);
+  z-index: 100;
+}
+
+.scroll-progress::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width .1s linear;
+}
+
+/* Reveal animation for table rows */
+tr {
+  opacity: 0;
+  transform: translateX(-20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+tr.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
       padding-top: 2rem;
       padding-bottom: 3rem;
       color: var(--muted);
@@ -162,45 +518,98 @@
 <body>
   <header>
     <h1>Clio</h1>
-    <p class="lead">Estudio de escritura local, gratuito y de código abierto para Windows, macOS y Linux. 94% Ulysses,
-      3% Scrivener, 3% NEO. Ninguna palabra escrita se pierde.</p>
-    <a class="btn" href="README.md">Leer el README</a>
-    <a class="btn alt" href="CONTRIBUTING.md">Cómo contribuir</a>
-    <a class="btn alt" href="Clio.md">Visión y hoja de ruta</a>
+    <p class="lead">La herramienta definitiva para autores: escribe en Markdown, sin nube, sin cuentas. Compatible con Windows, macOS y Linux. Únete a los creadores que no pierden una sola palabra.</p>
+    <a class="btn" href="README.md">Ver cómo funciona</a>
+    <a class="btn alt" href="CONTRIBUTING.md">Contribuye ahora</a>
+    <a class="btn alt" href="Clio.md">Ver la visión</a>
   </header>
 
   <main>
-    <p><strong>Estado:</strong> pre-alfa. Existe el cascarón de la aplicación; el motor de archivos está en
-      construcción. Aún no hay instalador.</p>
+    <p>Únete como pionero y ayuda a definir el producto.</p>
 
-    <h2>Qué es</h2>
-    <div class="grid">
-      <div class="card">
-        <h3>Tus archivos, tu disco</h3>
-        <p>Cada hoja es un archivo Markdown con frontmatter YAML. Sin cuenta, sin nube, sin telemetría.</p>
-      </div>
-      <div class="card">
-        <h3>Tres paneles</h3>
-        <p>Biblioteca, lista de hojas y editor, más un inspector derecho y Modo Concentración.</p>
-      </div>
-      <div class="card">
-        <h3>Nativo con Rust</h3>
-        <p>Tauri v2 en lugar de Electron: escrituras atómicas, índice y exportación en Rust.</p>
-      </div>
-      <div class="card">
-        <h3>Exportación desacoplada</h3>
-        <p>Redacta una vez; maqueta después con hojas de estilo (Typst y Pandoc, planificado).</p>
-      </div>
+    <h2 class="scroll-reveal">Qué es</h2>
+<div class="grid">
+  <div class="card scroll-reveal">
+    <h3>Tu manuscrito, tu control total</h3>
+    <p>Cada hoja es un archivo Markdown con frontmatter YAML. Sin cuenta, sin nube, sin telemetría.</p>
+  </div>
+  <div class="card scroll-reveal">
+    <h3>Tres paneles</h3>
+    <p>Gestión completa: biblioteca, editor, inspector y modo de concentración sin distracciones.</p>
+  </div>
+  <div class="card scroll-reveal">
+    <h3>Nativo con Rust</h3>
+    <p>Tauri v2 en lugar de Electron: escrituras atómicas, índice y exportación en Rust.</p>
+  </div>
+  <div class="card scroll-reveal">
+    <h3>Exportación desacoplada</h3>
+    <p>Redacta una vez; maqueta después con hojas de estilo (Typst y Pandoc, planificado).</p>
+  </div>
+</div>
+
+<!-- Marquee: Continuous feature showcase -->
+<section class="scroll-reveal">
+  <h2>Características en movimiento</h2>
+  <div class="marquee">
+    <div class="marquee-content">
+      <span>Tres paneles sincronizados</span>
+      <span>•</span>
+      <span>Escritura atómica</span>
+      <span>•</span>
+      <span>Frontmatter YAML</span>
+      <span>•</span>
+      <span>Tauri v2 nativo</span>
+      <span>•</span>
+      <span>Exportación desacoplada</span>
+      <span>•</span>
+      <span>Migrador NEO</span>
+      <span>•</span>
+      <span>19 idiomas</span>
+      <span>•</span>
+      <span>Modo Concentración</span>
     </div>
+  </div>
+</section>
 
-    <h2>Para quién es</h2>
-    <ul>
-      <li>Novelistas y autores de series con manuscritos largos.</li>
-      <li>Investigadores y tesistas que necesitan citas y exportación académica.</li>
-      <li>Ensayistas y periodistas que valoran la escritura sin distracciones.</li>
-      <li>Usuarios de Windows y Linux que quieren un flujo estilo Ulysses.</li>
-      <li>Desarrolladores Rust y React interesados en un proyecto guiado por especificaciones.</li>
-    </ul>
+<h2 class="scroll-reveal">Para quién es</h2>
+<div class="profile-list">
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Novelista o autor de series</h3>
+      <p>Unión continua de hojas (Glue), Corkboard por sinopsis, instantáneas locales.</p>
+    </div>
+  </div>
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Investigador o tesista</h3>
+      <p>Citas con hayagriva, exportación con Typst/Pandoc, separación entre redacción y maquetación.</p>
+    </div>
+  </div>
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Ensayista y periodista</h3>
+      <p>Modo Concentración, contadores sobrios, temas Light / Paper / Night.</p>
+    </div>
+  </div>
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Usuario de Windows o Linux</h3>
+      <p>Flujo de tres paneles sin hardware Apple. Compatible con carpetas sincronizadas (cloud_guard.rs).</p>
+    </div>
+  </div>
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Escritor que desconfía de la nube</h3>
+      <p>Carpetas locales, sin cuenta, sin telemetría. Se detectan carpetas sincronizadas automáticamente.</p>
+    </div>
+  </div>
+  <div class="profile-item scroll-reveal">
+    <div class="card">
+      <h3>Desarrollador Rust/React open-source</h3>
+      <p>Proyecto con especificaciones SDD, contratos IPC tipados y registro de deuda público.</p>
+    </div>
+  </div>
+</div>
 
     <h2>Avance</h2>
     <table>
@@ -252,13 +661,133 @@ npm run tauri dev</code></pre>
     <p>Requiere Node.js 20+, Rust estable y los prerrequisitos de <a
         href="https://v2.tauri.app/start/prerequisites/">Tauri v2</a>.</p>
 
-    <h2>Documentación</h2>
-    <ul>
-      <li><a href="README.md">README</a> — arquitectura, estructura y comandos.</li>
-      <li><a href="CONTRIBUTING.md">CONTRIBUTING</a> — flujo de contribución SDD.</li>
-      <li><a href="CHANGELOG.md">CHANGELOG</a> — historial por iteración.</li>
-      <li><a href="docs/constitution.md">Constitución</a> — principios innegociables.</li>
-    </ul>
+    <!-- Marquee: Continuous feature showcase -->
+<section class="scroll-reveal">
+  <h2>Características en movimiento</h2>
+  <div class="marquee">
+    <div class="marquee-content">
+      <span>Tres paneles sincronizados</span>
+      <span>•</span>
+      <span>Escritura atómica</span>
+      <span>•</span>
+      <span>Frontmatter YAML</span>
+      <span>•</span>
+      <span>Tauri v2 nativo</span>
+      <span>•</span>
+      <span>Exportación desacoplada</span>
+      <span>•</span>
+      <span>Migrador NEO</span>
+      <span>•</span>
+      <span>19 idiomas</span>
+      <span>•</span>
+      <span>Modo Concentración</span>
+      <span>•</span>
+      <span>Biblioteca real</span>
+      <span>•</span>
+      <span>Editor híbrido</span>
+      <span>•</span>
+      <span>Inspector completo</span>
+    </div>
+  </div>
+</section>
+
+<!-- How it works: Horizontal carousel -->
+<section class="scroll-reveal">
+  <h2>Cómo funciona la interfaz</h2>
+  <p style="color: var(--muted); margin-bottom: clamp(1.5rem, 3vw, 2rem); line-height: 1.6;">Presiona las teclas de atajo para navegar entre paneles. Todo se sincroniza en tiempo real.</p>
+  <div class="carousel">
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>📚 Biblioteca (Ctrl/Cmd+1)</h3>
+        <p>Panel izquierdo con carpetas reales y grupos organizados. Gestiona tu estructura de proyecto sin salir del editor.</p>
+      </div>
+    </div>
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>📄 Lista de Hojas (Ctrl/Cmd+2)</h3>
+        <p>Panel central con todos los archivos .md de la carpeta activa. Filtra, busca y navega entre capítulos.</p>
+      </div>
+    </div>
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>✍️ Editor (siempre visible)</h3>
+        <p>Lienzo híbrido CodeMirror 6 con Markdown XL, tipografía inteligente, modo Vim y autoguardado atómico.</p>
+      </div>
+    </div>
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>🔍 Inspector (Ctrl/Cmd+4)</h3>
+        <p>Cajón derecho para notas, metadatos YAML y snapshots. Organiza información contextual sin distraer.</p>
+      </div>
+    </div>
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>🎯 Modo Concentración (Ctrl/Cmd+3)</h3>
+        <p>Oculta todo salvo el editor. Restaurá los paneles al salir. Ideal para sesiones de escritura profunda.</p>
+      </div>
+    </div>
+    <div class="carousel-item scroll-reveal">
+      <div class="card">
+        <h3>⌨️ Paleta rápida (Ctrl/Cmd+K)</h3>
+        <p>Acciones, temas, idiomas y ajustes de escritura con cmdk. Todo lo que necesitas al alcance del teclado.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Step-by-step timeline -->
+<section class="scroll-reveal">
+  <h2>El problema y la solución</h2>
+  <div class="step-list">
+    <div class="step-item scroll-reveal">
+      <h3>El problema: Herramientas que encierran</h3>
+      <p>Ulysses y Scrivener guardan el manuscrito en formatos propietarios. Ulysses solo existe en macOS/iOS y Scrivener es de pago.</p>
+    </div>
+    <div class="step-item scroll-reveal">
+      <h3>El problema: Texto plano sin organización</h3>
+      <p>Un editor Markdown sobre 300 archivos sueltos no ofrece lista de hojas, filtros ni unión continua de capítulos.</p>
+    </div>
+    <div class="step-item scroll-reveal">
+      <h3>El problema: Apps Electron inestables</h3>
+      <p>Pesan mucho y pierden datos ante un cierre brusco. Una escritura no atómica puede dejar un archivo de 0 bytes.</p>
+    </div>
+    <div class="step-item scroll-reveal">
+      <h3>La solución: Propiedad del texto</h3>
+      <p>Cada hoja es un archivo .md con frontmatter YAML en tu disco. Sin base de datos propietaria como fuente de verdad.</p>
+    </div>
+    <div class="step-item scroll-reveal">
+      <h3>La solución: Cero pérdida de palabras</h3>
+      <p>Escrituras atómicas (NamedTempFile + sync_all), rotación .bak y resolución no destructiva de conflictos.</p>
+    </div>
+    <div class="step-item scroll-reveal">
+      <h3>La solución: Arquitectura nativa</h3>
+      <p>Tauri v2 + Rust para disco, índice y exportación. React 19 solo pinta la interfaz.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Documentation links carousel -->
+<section class="scroll-reveal">
+  <h2>Documentación</h2>
+  <div class="doc-links">
+    <div class="doc-link-card scroll-reveal">
+      <a href="README.md">📖 README</a>
+      <p style="color: var(--muted); font-size: .9rem; margin-top: .5rem;">Arquitectura, estructura y comandos</p>
+    </div>
+    <div class="doc-link-card scroll-reveal">
+      <a href="CONTRIBUTING.md">🤝 CONTRIBUYE</a>
+      <p style="color: var(--muted); font-size: .9rem; margin-top: .5rem;">Flujo de contribución SDD</p>
+    </div>
+    <div class="doc-link-card scroll-reveal">
+      <a href="CHANGELOG.md">📜 CHANGELOG</a>
+      <p style="color: var(--muted); font-size: .9rem; margin-top: .5rem;">Historial por iteración</p>
+    </div>
+    <div class="doc-link-card scroll-reveal">
+      <a href="docs/constitution.md">⚖️ Constitución</a>
+      <p style="color: var(--muted); font-size: .9rem; margin-top: .5rem;">Principios innegociables</p>
+    </div>
+  </div>
+</section>
   </main>
 
   <footer>

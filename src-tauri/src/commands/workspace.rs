@@ -7,11 +7,11 @@ use crate::error::AppError;
 use crate::models::settings::SettingsPatch;
 use crate::models::workspace::{
     BatchSheetItem, ConflictResolvedEvent, CreateSheetResult, DailyCountsPayload, DarlingEntry,
-    DarlingsPayload, MoveItemResult, RenameItemResult, RestoreSnapshotResult, SavedFiltersPayload,
-    SavedSmartFilter, SheetDocument, SheetMetaPatch, SheetPreview, SheetSaveOutcome,
-    SheetSaveResult, SheetSummary, SmartFilterQuery, SnapshotDiffResult, SnapshotEntry,
-    SnapshotKind, SortRuleKind, SplitSheetResult, UpdateMetaResult, WorkspaceSnapshot,
-    WorkspaceSortRules,
+    DarlingsPayload, MountStatus, MountedWorkspacePayload, MoveItemResult, RenameItemResult,
+    RestoreSnapshotResult, SavedFiltersPayload, SavedSmartFilter, SessionRootsPayload,
+    SheetDocument, SheetMetaPatch, SheetPreview, SheetSaveOutcome, SheetSaveResult, SheetSummary,
+    SmartFilterQuery, SnapshotDiffResult, SnapshotEntry, SnapshotKind, SortRuleKind,
+    SplitSheetResult, UpdateMetaResult, WorkspaceSnapshot, WorkspaceSortRules,
 };
 use crate::services::settings_store::SettingsStore;
 use crate::services::workspace_service::WorkspaceService;
@@ -52,6 +52,100 @@ pub async fn workspace_open(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn workspace_mount_folder(
+    app: AppHandle,
+    workspace: State<'_, Arc<WorkspaceService>>,
+    watcher: State<'_, Arc<WorkspaceWatcher>>,
+    settings: State<'_, Arc<SettingsStore>>,
+    root_path: String,
+) -> Result<MountedWorkspacePayload, AppError> {
+    let workspace = Arc::clone(&workspace);
+    let watcher = Arc::clone(&watcher);
+    let settings = Arc::clone(&settings);
+    tokio::task::spawn_blocking(move || {
+        let target_path = PathBuf::from(&root_path);
+        let payload = workspace.mount_folder(&target_path)?;
+        if payload.status == MountStatus::Mounted {
+            if let Some(mounted_snap) = payload
+                .session
+                .roots
+                .iter()
+                .find(|r| r.root_id == payload.root_id)
+            {
+                let mut recents = settings.load_or_recover().settings.recent_workspaces;
+                recents.retain(|p| p != &mounted_snap.root_path);
+                recents.insert(0, mounted_snap.root_path.clone());
+                recents.truncate(10);
+                let _ = settings.apply_patch(SettingsPatch {
+                    recent_workspaces: Some(recents),
+                    ..Default::default()
+                });
+            }
+
+            // Ensure every mounted root has an independent watcher keyed by root_id
+            for root in &payload.session.roots {
+                if !watcher.has_watcher(&root.root_id) {
+                    let app_handle = app.clone();
+                    let _ = watcher.watch_mounted_root(
+                        root.root_id.clone(),
+                        &PathBuf::from(&root.root_path),
+                        Arc::clone(&workspace),
+                        Arc::new(move |event| {
+                            let _ = event.emit(&app_handle);
+                        }),
+                    );
+                }
+            }
+        }
+        Ok(payload)
+    })
+    .await
+    .map_err(|err| AppError::internal(format!("workspace_mount_folder join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_unmount_folder(
+    workspace: State<'_, Arc<WorkspaceService>>,
+    watcher: State<'_, Arc<WorkspaceWatcher>>,
+    root_id: String,
+) -> Result<SessionRootsPayload, AppError> {
+    let workspace = Arc::clone(&workspace);
+    let watcher = Arc::clone(&watcher);
+    tokio::task::spawn_blocking(move || {
+        watcher.unwatch_root(&root_id);
+        workspace.unmount_folder(&root_id)
+    })
+    .await
+    .map_err(|err| AppError::internal(format!("workspace_unmount_folder join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_list_mounted(
+    workspace: State<'_, Arc<WorkspaceService>>,
+) -> Result<SessionRootsPayload, AppError> {
+    let workspace = Arc::clone(&workspace);
+    tokio::task::spawn_blocking(move || Ok(workspace.list_mounted()))
+        .await
+        .map_err(|err| AppError::internal(format!("workspace_list_mounted join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_load_folder(
+    workspace: State<'_, Arc<WorkspaceService>>,
+    folder_rel_path: String,
+    recursive: bool,
+) -> Result<WorkspaceSnapshot, AppError> {
+    let workspace = Arc::clone(&workspace);
+    tokio::task::spawn_blocking(move || workspace.load_folder(&folder_rel_path, recursive))
+        .await
+        .map_err(|err| AppError::internal(format!("workspace_load_folder join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn fs_create_folder(
     workspace: State<'_, Arc<WorkspaceService>>,
     parent_rel_path: String,
@@ -74,6 +168,34 @@ pub async fn fs_create_sheet(
     tokio::task::spawn_blocking(move || workspace.create_sheet(&parent_rel_path, &name))
         .await
         .map_err(|err| AppError::internal(format!("fs_create_sheet join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fs_duplicate_sheet(
+    workspace: State<'_, Arc<WorkspaceService>>,
+    rel_path: String,
+) -> Result<CreateSheetResult, AppError> {
+    let workspace = Arc::clone(&workspace);
+    tokio::task::spawn_blocking(move || workspace.duplicate_sheet(&rel_path))
+        .await
+        .map_err(|err| AppError::internal(format!("fs_duplicate_sheet join error: {err}")))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fs_create_sheet_after(
+    workspace: State<'_, Arc<WorkspaceService>>,
+    parent_rel_path: String,
+    after_file_name: String,
+    name: String,
+) -> Result<CreateSheetResult, AppError> {
+    let workspace = Arc::clone(&workspace);
+    tokio::task::spawn_blocking(move || {
+        workspace.create_sheet_after(&parent_rel_path, &after_file_name, &name)
+    })
+    .await
+    .map_err(|err| AppError::internal(format!("fs_create_sheet_after join error: {err}")))?
 }
 
 #[tauri::command]

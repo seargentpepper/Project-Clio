@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -9,13 +9,30 @@ use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, Recom
 
 use crate::error::AppError;
 use crate::models::workspace::WorkspaceDeltaEvent;
-use crate::services::ignore_rules::is_ignored_path;
+use crate::services::ignore_rules::{is_ignored_path, is_markdown_file};
 use crate::services::path_guard::to_rel_posix_path;
 use crate::services::workspace_service::WorkspaceService;
 
 const DEBOUNCE_WINDOW: Duration = Duration::from_millis(120);
 
 pub type DeltaCallback = Arc<dyn Fn(WorkspaceDeltaEvent) + Send + Sync>;
+
+fn is_watched_project_path(path: &Path) -> bool {
+    if is_markdown_file(path) || path.is_dir() {
+        return true;
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase());
+    if ext.as_deref() == Some("bib") {
+        return true;
+    }
+    if !path.exists() {
+        return matches!(ext.as_deref(), Some("md" | "markdown" | "bib") | None);
+    }
+    false
+}
 
 fn strip_verbatim_prefix(path: &Path) -> PathBuf {
     #[cfg(target_os = "windows")]
@@ -28,27 +45,21 @@ fn strip_verbatim_prefix(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
+const SOLO_WATCHER_KEY: &str = "__solo__";
+
 #[derive(Default)]
 pub struct WorkspaceWatcher {
-    active: Mutex<Option<Debouncer<RecommendedWatcher, RecommendedCache>>>,
+    watchers: Mutex<HashMap<String, Debouncer<RecommendedWatcher, RecommendedCache>>>,
 }
 
 impl WorkspaceWatcher {
-    pub fn watch_root(
-        &self,
-        root: &Path,
+    fn spawn_debouncer(
+        norm_root: PathBuf,
+        target_root_id: Option<String>,
         workspace: Arc<WorkspaceService>,
         on_delta: DeltaCallback,
-    ) -> Result<(), AppError> {
-        let canon_root = fs::canonicalize(root).map_err(|e| {
-            AppError::not_found(format!(
-                "Cannot watch workspace root '{}': {e}",
-                root.display()
-            ))
-        })?;
-        let norm_root = strip_verbatim_prefix(&canon_root);
+    ) -> Result<Debouncer<RecommendedWatcher, RecommendedCache>, AppError> {
         let watch_target = norm_root.clone();
-
         let mut debouncer =
             new_debouncer(DEBOUNCE_WINDOW, None, move |result: DebounceEventResult| {
                 let Ok(events) = result else {
@@ -70,6 +81,9 @@ impl WorkspaceWatcher {
                             continue;
                         }
                         if is_ignored_path(Path::new(&rel_str)) {
+                            continue;
+                        }
+                        if !is_watched_project_path(&norm_path) {
                             continue;
                         }
 
@@ -105,10 +119,22 @@ impl WorkspaceWatcher {
                 }
 
                 workspace.fingerprints().prune_expired();
-                if let Ok(snapshot) = workspace.refresh_active_workspace() {
+                let changed_paths: Vec<String> = changed.into_iter().collect();
+                if let Some(ref root_id) = target_root_id {
+                    if let Ok((snapshot, scoped_paths)) =
+                        workspace.refresh_changed_paths_for_root(root_id, &changed_paths)
+                    {
+                        on_delta(WorkspaceDeltaEvent {
+                            snapshot,
+                            changed_paths: scoped_paths,
+                            root_id: Some(root_id.clone()),
+                        });
+                    }
+                } else if let Ok(snapshot) = workspace.refresh_changed_paths(&changed_paths) {
                     on_delta(WorkspaceDeltaEvent {
                         snapshot,
-                        changed_paths: changed.into_iter().collect(),
+                        changed_paths,
+                        root_id: None,
                     });
                 }
             })
@@ -125,16 +151,76 @@ impl WorkspaceWatcher {
                 ))
             })?;
 
-        if let Ok(mut guard) = self.active.lock() {
-            *guard = Some(debouncer);
+        Ok(debouncer)
+    }
+
+    pub fn watch_root(
+        &self,
+        root: &Path,
+        workspace: Arc<WorkspaceService>,
+        on_delta: DeltaCallback,
+    ) -> Result<(), AppError> {
+        let canon_root = fs::canonicalize(root).map_err(|e| {
+            AppError::not_found(format!(
+                "Cannot watch workspace root '{}': {e}",
+                root.display()
+            ))
+        })?;
+        let norm_root = strip_verbatim_prefix(&canon_root);
+        let debouncer = Self::spawn_debouncer(norm_root, None, workspace, on_delta)?;
+
+        if let Ok(mut guard) = self.watchers.lock() {
+            guard.clear();
+            guard.insert(SOLO_WATCHER_KEY.to_string(), debouncer);
         }
 
         Ok(())
     }
 
+    pub fn watch_mounted_root(
+        &self,
+        root_id: String,
+        root: &Path,
+        workspace: Arc<WorkspaceService>,
+        on_delta: DeltaCallback,
+    ) -> Result<(), AppError> {
+        let canon_root = fs::canonicalize(root).map_err(|e| {
+            AppError::not_found(format!(
+                "Cannot watch workspace root '{}': {e}",
+                root.display()
+            ))
+        })?;
+        let norm_root = strip_verbatim_prefix(&canon_root);
+        let debouncer =
+            Self::spawn_debouncer(norm_root, Some(root_id.clone()), workspace, on_delta)?;
+
+        if let Ok(mut guard) = self.watchers.lock() {
+            guard.remove(SOLO_WATCHER_KEY);
+            guard.insert(root_id, debouncer);
+        }
+
+        Ok(())
+    }
+
+    pub fn has_watcher(&self, root_id: &str) -> bool {
+        self.watchers
+            .lock()
+            .map(|guard| guard.contains_key(root_id))
+            .unwrap_or(false)
+    }
+
+    pub fn unwatch_root(&self, root_id: &str) {
+        if let Ok(mut guard) = self.watchers.lock() {
+            guard.remove(root_id);
+            if root_id == "solo" {
+                guard.remove(SOLO_WATCHER_KEY);
+            }
+        }
+    }
+
     pub fn stop(&self) {
-        if let Ok(mut guard) = self.active.lock() {
-            *guard = None;
+        if let Ok(mut guard) = self.watchers.lock() {
+            guard.clear();
         }
     }
 }
@@ -217,6 +303,117 @@ mod tests {
         assert!(
             unexpected.is_err(),
             "ignored .tmp / .syncthing.*.tmp files must not trigger workspace delta"
+        );
+
+        watcher.stop();
+    }
+
+    #[test]
+    fn workspace_watcher_ignores_binary_and_multimedia_writes_without_reading_bytes() {
+        let dir = tempdir().expect("tempdir");
+        let workspace = Arc::new(WorkspaceService::default());
+        workspace
+            .open_workspace(dir.path())
+            .expect("open_workspace must succeed");
+
+        let (tx, rx) = mpsc::channel::<WorkspaceDeltaEvent>();
+        let watcher = WorkspaceWatcher::default();
+        watcher
+            .watch_root(
+                dir.path(),
+                Arc::clone(&workspace),
+                Arc::new(move |ev| {
+                    let _ = tx.send(ev);
+                }),
+            )
+            .expect("watch_root must succeed");
+
+        fs::write(dir.path().join("pelicula.mp4"), vec![0u8; 4096]).expect("write mp4");
+        fs::write(dir.path().join("archivo.bin"), vec![1u8; 4096]).expect("write bin");
+        fs::write(dir.path().join("imagen.png"), vec![2u8; 1024]).expect("write png");
+
+        let unexpected = rx.recv_timeout(Duration::from_millis(300));
+        assert!(
+            unexpected.is_err(),
+            "binary/multimedia files must not emit WorkspaceDeltaEvent: {:?}",
+            unexpected.ok().map(|e| e.changed_paths)
+        );
+
+        fs::write(dir.path().join("escena.md"), "# Escena válida\n\nTexto.\n").expect("write md");
+        let md_event = rx
+            .recv_timeout(Duration::from_millis(500))
+            .expect("valid .md write must emit delta under 500ms");
+        assert!(md_event.changed_paths.iter().any(|p| p == "escena.md"));
+
+        watcher.stop();
+    }
+
+    #[test]
+    fn workspace_unmount_stops_only_target_watcher_and_keeps_siblings_active() {
+        let dir_a = tempdir().expect("dir_a");
+        let dir_b = tempdir().expect("dir_b");
+        let workspace = Arc::new(WorkspaceService::default());
+        let mount_a = workspace.mount_folder(dir_a.path()).expect("mount a");
+        let mount_b = workspace.mount_folder(dir_b.path()).expect("mount b");
+
+        let (tx, rx) = mpsc::channel::<WorkspaceDeltaEvent>();
+        let watcher = WorkspaceWatcher::default();
+        let tx_a = tx.clone();
+        watcher
+            .watch_mounted_root(
+                mount_a.root_id.clone(),
+                dir_a.path(),
+                Arc::clone(&workspace),
+                Arc::new(move |ev| {
+                    let _ = tx_a.send(ev);
+                }),
+            )
+            .expect("watch mounted a");
+        watcher
+            .watch_mounted_root(
+                mount_b.root_id.clone(),
+                dir_b.path(),
+                Arc::clone(&workspace),
+                Arc::new(move |ev| {
+                    let _ = tx.send(ev);
+                }),
+            )
+            .expect("watch mounted b");
+
+        // Unmount root A while keeping root B mounted & watched
+        watcher.unwatch_root(&mount_a.root_id);
+        workspace
+            .unmount_folder(&mount_a.root_id)
+            .expect("unmount a");
+
+        fs::write(
+            dir_a.path().join("ignorada.md"),
+            "# Ignorada\n\nYa desmontada.\n",
+        )
+        .expect("write a after unmount");
+        fs::write(dir_b.path().join("activa.md"), "# Activa\n\nSigue viva.\n")
+            .expect("write b after unmount");
+
+        let mut saw_b = false;
+        while let Ok(ev) = rx.recv_timeout(Duration::from_millis(550)) {
+            assert_ne!(
+                ev.root_id.as_deref(),
+                Some(mount_a.root_id.as_str()),
+                "unmounted root watcher must not emit events"
+            );
+            if ev.root_id.as_deref() == Some(mount_b.root_id.as_str())
+                && ev
+                    .changed_paths
+                    .iter()
+                    .any(|p| p == &format!("root::{}::activa.md", mount_b.root_id))
+            {
+                saw_b = true;
+                break;
+            }
+        }
+        assert!(
+            saw_b,
+            "sibling root B watcher must remain active after unmounting root A"
         );
 
         watcher.stop();

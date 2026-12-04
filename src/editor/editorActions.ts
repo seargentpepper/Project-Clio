@@ -1,11 +1,26 @@
 import type { SpellMarkRange } from './extensions/spellcheck';
 
+export type InlineFormatKind = 'bold' | 'italic' | 'highlight' | 'strike' | 'code';
+export type ListKind = 'bullet' | 'ordered' | 'task';
+export type BlockStyleKind = 'quote' | 'codeblock' | 'hr';
+export type InsertElementKind = 'link' | 'image' | 'footnote' | 'comment' | 'table';
+
 export interface EditorActionHandlers {
   jumpToOffset: (offset: number) => void;
   extractSelection: () => string | null;
   insertAtCursor: (text: string) => boolean;
   replaceRange?: (from: number, to: number, replacement: string) => boolean;
   setSpellMarks?: (ranges: SpellMarkRange[]) => void;
+  undo?: () => boolean;
+  redo?: () => boolean;
+  openFindInSheet?: () => boolean;
+  pastePlainText?: () => Promise<boolean>;
+  focusEditor?: () => boolean;
+  applyHeading?: (level: 1 | 2 | 3 | 4 | 5 | 6) => boolean;
+  toggleInlineFormat?: (kind: InlineFormatKind) => boolean;
+  toggleList?: (kind: ListKind) => boolean;
+  applyBlockStyle?: (kind: BlockStyleKind) => boolean;
+  insertElement?: (kind: InsertElementKind) => boolean;
 }
 
 export interface InlineAnnotation {
@@ -38,6 +53,46 @@ export function replaceEditorRange(from: number, to: number, replacement: string
 
 export function setEditorSpellMarks(ranges: SpellMarkRange[]): void {
   activeHandlers?.setSpellMarks?.(ranges);
+}
+
+export function undoEditor(): boolean {
+  return activeHandlers?.undo ? activeHandlers.undo() : false;
+}
+
+export function redoEditor(): boolean {
+  return activeHandlers?.redo ? activeHandlers.redo() : false;
+}
+
+export function openEditorSearch(): boolean {
+  return activeHandlers?.openFindInSheet ? activeHandlers.openFindInSheet() : false;
+}
+
+export async function pastePlainTextToEditor(): Promise<boolean> {
+  return activeHandlers?.pastePlainText ? activeHandlers.pastePlainText() : false;
+}
+
+export function focusActiveEditor(): boolean {
+  return activeHandlers?.focusEditor ? activeHandlers.focusEditor() : false;
+}
+
+export function applyEditorHeading(level: 1 | 2 | 3 | 4 | 5 | 6): boolean {
+  return activeHandlers?.applyHeading ? activeHandlers.applyHeading(level) : false;
+}
+
+export function toggleEditorInlineFormat(kind: InlineFormatKind): boolean {
+  return activeHandlers?.toggleInlineFormat ? activeHandlers.toggleInlineFormat(kind) : false;
+}
+
+export function toggleEditorList(kind: ListKind): boolean {
+  return activeHandlers?.toggleList ? activeHandlers.toggleList(kind) : false;
+}
+
+export function applyEditorBlockStyle(kind: BlockStyleKind): boolean {
+  return activeHandlers?.applyBlockStyle ? activeHandlers.applyBlockStyle(kind) : false;
+}
+
+export function insertEditorElement(kind: InsertElementKind): boolean {
+  return activeHandlers?.insertElement ? activeHandlers.insertElement(kind) : false;
 }
 
 export function extractInlineAnnotations(markdown: string): InlineAnnotation[] {

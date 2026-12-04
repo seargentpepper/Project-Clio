@@ -7,7 +7,9 @@ import { DEFAULT_SHEET_LIST_WIDTH, useAppStore } from '../../store/appStore';
 import { useInspectorStore } from '../../store/inspectorStore';
 
 export const DarlingsPane = memo(function DarlingsPane() {
+  const locale = useAppStore((s) => s.locale);
   const sheetListWidth = useAppStore((s) => s.layout.sheet_list_width ?? DEFAULT_SHEET_LIST_WIDTH);
+  void locale;
   const darlings = useInspectorStore((s) => s.darlings);
   const loadDarlings = useInspectorStore((s) => s.loadDarlings);
   const deleteDarling = useInspectorStore((s) => s.deleteDarling);
@@ -38,7 +40,7 @@ export const DarlingsPane = memo(function DarlingsPane() {
   return (
     <section
       data-testid="darlings-pane"
-      aria-label={t('Darlings')}
+      aria-label={t('Saved Clippings')}
       style={{
         width: `${sheetListWidth}px`,
         backgroundColor: 'var(--bg-sheetlist)',
@@ -52,7 +54,7 @@ export const DarlingsPane = memo(function DarlingsPane() {
       >
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-primary)] truncate">
           <Heart className="w-3.5 h-3.5 stroke-[1.75] text-[var(--clio-accent)] shrink-0" />
-          <span>{t('Darlings')}</span>
+          <span>{t('Saved Clippings')}</span>
           <span className="text-[11px] font-normal text-[var(--ink-muted)] tabular-nums">
             ({darlings.length})
           </span>
@@ -60,7 +62,7 @@ export const DarlingsPane = memo(function DarlingsPane() {
         <button
           type="button"
           data-testid="close-darlings-btn"
-          aria-label={t('Close Darlings')}
+          aria-label={t('Close Saved Clippings')}
           onClick={() => setDarlingsOpen(false)}
           className="p-1 rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
         >
@@ -71,9 +73,9 @@ export const DarlingsPane = memo(function DarlingsPane() {
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
         {darlings.length === 0 ? (
           <div className="px-3 py-8 text-center text-[12px] text-[var(--ink-muted)] space-y-1">
-            <p>{t('No darlings stashed yet')}</p>
+            <p>{t('No saved clippings yet')}</p>
             <p className="text-[11px]">
-              {t('Select text in the editor and use Ctrl+K → Save to Darlings')}
+              {t('Select text in the editor and use Ctrl+K → Save to Saved Clippings')}
             </p>
           </div>
         ) : (

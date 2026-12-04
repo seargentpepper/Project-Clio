@@ -25,7 +25,13 @@ import { formatNumber, t } from '../../i18n';
 import { DEFAULT_SHEET_LIST_WIDTH, useAppStore } from '../../store/appStore';
 import { useGlueStore } from '../../store/glueStore';
 import { useWorkbenchViewStore } from '../../store/workbenchViewStore';
-import { getOrderedFilteredSheets, useWorkspaceStore } from '../../store/workspaceStore';
+import {
+  findFolderNode,
+  getOrderedFilteredSheets,
+  getOriginSubfolderLabel,
+  parseScopedRelPath,
+  useWorkspaceStore,
+} from '../../store/workspaceStore';
 
 interface SortableSheetCardProps {
   sheet: SheetSummary;
@@ -35,6 +41,7 @@ interface SortableSheetCardProps {
   isMultiSelected: boolean;
   dragEnabled: boolean;
   canReorderManual: boolean;
+  originLabel: string | null;
   onCardClick: (e: React.MouseEvent, sheet: SheetSummary, index: number) => void;
   onStartRename: (sheet: SheetSummary) => void;
   onTrash: (relPath: string) => void;
@@ -49,6 +56,7 @@ const SortableSheetCard = memo(function SortableSheetCard({
   isMultiSelected,
   dragEnabled,
   canReorderManual,
+  originLabel,
   onCardClick,
   onStartRename,
   onTrash,
@@ -180,9 +188,22 @@ const SortableSheetCard = memo(function SortableSheetCard({
         </p>
       )}
 
-      {sheet.metadata.keywords && sheet.metadata.keywords.length > 0 && (
-        <div className="flex flex-wrap gap-1 pt-0.5">
-          {sheet.metadata.keywords.slice(0, 3).map((kw) => (
+      {(originLabel || (sheet.metadata.keywords && sheet.metadata.keywords.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+          {originLabel && (
+            <span
+              data-testid={`sheet-origin-badge-${sheet.rel_path}`}
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--ink-muted)',
+              }}
+              className="px-1.5 py-0.5 rounded border text-[10px] font-mono truncate max-w-[180px]"
+            >
+              {originLabel}
+            </span>
+          )}
+          {(sheet.metadata.keywords ?? []).slice(0, 3).map((kw) => (
             <span
               key={kw}
               style={{
@@ -204,7 +225,9 @@ export const SheetListPane = memo(function SheetListPane() {
   const locale = useAppStore((s) => s.locale);
   const sheetListWidth = useAppStore((s) => s.layout.sheet_list_width ?? DEFAULT_SHEET_LIST_WIDTH);
   const snapshot = useWorkspaceStore((s) => s.snapshot);
+  const mountedRoots = useWorkspaceStore((s) => s.mountedRoots);
   const selectedFolderRelPath = useWorkspaceStore((s) => s.selectedFolderRelPath);
+  const includeSubfolders = useWorkspaceStore((s) => s.includeSubfolders);
   const selectedSheetRelPath = useWorkspaceStore((s) => s.selectedSheetRelPath);
   const selectedSheetPaths = useWorkspaceStore((s) => s.selectedSheetPaths);
   const sortRulesByFolder = useWorkspaceStore((s) => s.sortRulesByFolder);
@@ -214,6 +237,7 @@ export const SheetListPane = memo(function SheetListPane() {
   const quickSearchQuery = useWorkspaceStore((s) => s.quickSearchQuery);
 
   const selectSheet = useWorkspaceStore((s) => s.selectSheet);
+  const toggleIncludeSubfolders = useWorkspaceStore((s) => s.toggleIncludeSubfolders);
   const setSelectedSheetPaths = useWorkspaceStore((s) => s.setSelectedSheetPaths);
   const setQuickSearchQuery = useWorkspaceStore((s) => s.setQuickSearchQuery);
   const setFolderSortRule = useWorkspaceStore((s) => s.setFolderSortRule);
@@ -243,6 +267,7 @@ export const SheetListPane = memo(function SheetListPane() {
       getOrderedFilteredSheets({
         snapshot,
         selectedFolderRelPath,
+        includeSubfolders,
         activeFilterId,
         filterResultSheets,
         sortRulesByFolder,
@@ -251,6 +276,7 @@ export const SheetListPane = memo(function SheetListPane() {
     [
       snapshot,
       selectedFolderRelPath,
+      includeSubfolders,
       activeFilterId,
       filterResultSheets,
       sortRulesByFolder,
@@ -262,20 +288,45 @@ export const SheetListPane = memo(function SheetListPane() {
     ? savedFilters.find((f) => f.id === activeFilterId) ?? null
     : null;
 
+  const selectedFolderNode =
+    snapshot && selectedFolderRelPath !== null
+      ? findFolderNode(snapshot.tree, selectedFolderRelPath)
+      : null;
+
+  const hasSubfolderSheets = Boolean(
+    snapshot &&
+      !activeFilterId &&
+      (selectedFolderRelPath !== null
+        ? selectedFolderNode &&
+          selectedFolderNode.children.length > 0 &&
+          selectedFolderNode.total_sheet_count > selectedFolderNode.sheet_count
+        : snapshot.tree.total_sheet_count > snapshot.sheets.length),
+  );
+
   const sortFolderKey = activeFilterId ? '__filter__' : (selectedFolderRelPath ?? '');
   const currentSortRule: SortRuleKind = sortRulesByFolder[sortFolderKey] ?? 'manual';
   const canReorderManual =
     Boolean(snapshot) &&
     !activeFilterId &&
+    !includeSubfolders &&
     selectedFolderRelPath !== null &&
     currentSortRule === 'manual' &&
     quickSearchQuery.trim() === '';
 
-  const headerTitle = activeFilter
-    ? activeFilter.name
-    : selectedFolderRelPath
-      ? selectedFolderRelPath.split('/').pop() ?? t('Sheets')
-      : t('Sheets');
+  const headerTitle = useMemo(() => {
+    if (activeFilter) return activeFilter.name;
+    if (selectedFolderRelPath === null) {
+      return mountedRoots.length > 1 ? t('All Sheets') : t('Sheets');
+    }
+    const parsed = parseScopedRelPath(selectedFolderRelPath);
+    if (parsed) {
+      if (!parsed.innerRel) {
+        return mountedRoots.find((r) => r.root_id === parsed.rootId)?.root_name ?? t('Sheets');
+      }
+      return parsed.innerRel.split('/').pop() ?? t('Sheets');
+    }
+    return selectedFolderRelPath.split('/').pop() || snapshot?.root_name || t('Sheets');
+  }, [activeFilter, selectedFolderRelPath, mountedRoots, snapshot]);
 
   const virtualizer = useVirtualizer({
     count: sheets.length,
@@ -311,7 +362,7 @@ export const SheetListPane = memo(function SheetListPane() {
       setCreatingSheet(false);
       return;
     }
-    const parent = selectedFolderRelPath ?? '';
+    const parent = selectedFolderRelPath ?? mountedRoots[0]?.tree.rel_path ?? '';
     const ok = await createSheet(parent, trimmed);
     if (ok) {
       setNewSheetName('');
@@ -426,8 +477,8 @@ export const SheetListPane = memo(function SheetListPane() {
               <button
                 type="button"
                 data-testid="toggle-corkboard-btn"
-                title={t('Corkboard')}
-                aria-label={t('Corkboard')}
+                title={t('Card Board')}
+                aria-label={t('Card Board')}
                 onClick={toggleCorkboard}
                 className={`p-1 rounded-[6px] transition-colors ${
                   corkboardOpen
@@ -457,8 +508,8 @@ export const SheetListPane = memo(function SheetListPane() {
             <button
               type="button"
               data-testid="edit-group-glue-btn"
-              title={t('Edit group in Glue')}
-              aria-label={t('Edit group in Glue')}
+              title={t('Edit group in Continuous View')}
+              aria-label={t('Edit group in Continuous View')}
               onClick={handleEditGroupInGlue}
               className={`p-1 rounded-[6px] transition-colors ${
                 glueActive
@@ -544,23 +595,43 @@ export const SheetListPane = memo(function SheetListPane() {
               <option value="word_count_desc">{t('Word count')}</option>
             </select>
 
-            {currentSortRule !== 'manual' && !activeFilterId && selectedFolderRelPath !== null && (
-              <button
-                type="button"
-                data-testid="freeze-manual-order-btn"
-                title={t('Freeze as manual order')}
-                onClick={() => void handleFreezeSort()}
-                style={{
-                  backgroundColor: 'var(--bg-hover)',
-                  color: 'var(--clio-accent)',
-                }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium hover:brightness-95 shrink-0"
-              >
-                <Lock className="w-2.5 h-2.5 stroke-[2]" />
-                <span>{t('Freeze')}</span>
-              </button>
-            )}
+            {currentSortRule !== 'manual' &&
+              !activeFilterId &&
+              !includeSubfolders &&
+              selectedFolderRelPath !== null && (
+                <button
+                  type="button"
+                  data-testid="freeze-manual-order-btn"
+                  title={t('Freeze as manual order')}
+                  onClick={() => void handleFreezeSort()}
+                  style={{
+                    backgroundColor: 'var(--bg-hover)',
+                    color: 'var(--clio-accent)',
+                  }}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium hover:brightness-95 shrink-0"
+                >
+                  <Lock className="w-2.5 h-2.5 stroke-[2]" />
+                  <span>{t('Freeze')}</span>
+                </button>
+              )}
           </div>
+
+          {(hasSubfolderSheets || includeSubfolders) && (
+            <button
+              type="button"
+              data-testid="include-subfolders-toggle"
+              aria-pressed={includeSubfolders}
+              onClick={() => void toggleIncludeSubfolders()}
+              className={`w-full flex items-center justify-between px-2 py-1 rounded-[5px] text-[11px] border transition-colors ${
+                includeSubfolders
+                  ? 'border-[var(--clio-accent)] bg-[var(--bg-active)] text-[var(--clio-accent)] font-medium'
+                  : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              <span className="truncate">{t('Include subfolders')}</span>
+              <span className="font-mono text-[10px] tabular-nums">{sheets.length}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -668,8 +739,19 @@ export const SheetListPane = memo(function SheetListPane() {
                       total={sheets.length}
                       isSelected={isSelected}
                       isMultiSelected={isMultiSelected}
-                      dragEnabled={Boolean(snapshot) && quickSearchQuery.trim() === ''}
+                      dragEnabled={
+                        Boolean(snapshot) && !includeSubfolders && quickSearchQuery.trim() === ''
+                      }
                       canReorderManual={canReorderManual}
+                      originLabel={
+                        includeSubfolders || selectedFolderRelPath === null
+                          ? getOriginSubfolderLabel(
+                              sheet.folder_rel_path,
+                              selectedFolderRelPath,
+                              mountedRoots,
+                            )
+                          : null
+                      }
                       onCardClick={handleCardClick}
                       onStartRename={(s) => {
                         setRenamingSheetPath(s.rel_path);

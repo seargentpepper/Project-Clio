@@ -70,6 +70,23 @@ export function getFormatFileSpec(format: ExportFormat): FormatFileSpec {
   }
 }
 
+export function formatExportIpcError(err: unknown): string {
+  if (typeof err === 'string') {
+    const trimmed = err.trim();
+    if (trimmed) return trimmed;
+  } else if (err && typeof err === 'object') {
+    const obj = err as { user_key?: unknown; message?: unknown };
+    if (typeof obj.user_key === 'string' && obj.user_key.trim()) {
+      const translated = t(obj.user_key);
+      if (translated && translated.trim()) return translated;
+    }
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      return obj.message.trim();
+    }
+  }
+  return t('Export preview failed');
+}
+
 function sanitizeFileStem(raw: string): string {
   const cleaned = raw
     .trim()
@@ -158,7 +175,9 @@ export interface ExportState {
   progress: ExportProgressEvent | null;
   lastSavedPath: string | null;
   error: string | null;
+  customSheetRelPaths: string[] | null;
   openExport: (preferredScope?: ExportScopeMode) => Promise<void>;
+  openExportForSheets: (relPaths: string[]) => Promise<void>;
   closeExport: () => void;
   setScopeMode: (mode: ExportScopeMode) => void;
   setFormat: (format: ExportFormat) => void;
@@ -205,6 +224,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
   progress: null,
   lastSavedPath: null,
   error: null,
+  customSheetRelPaths: null,
 
   openExport: async (preferredScope) => {
     const glue = useGlueStore.getState();
@@ -212,6 +232,23 @@ export const useExportStore = create<ExportState>((set, get) => ({
     set({
       open: true,
       scopeMode,
+      customSheetRelPaths: null,
+      error: null,
+      lastSavedPath: null,
+      progress: null,
+    });
+    await ensureProgressListener((ev) => {
+      set({ progress: ev });
+    });
+    await get().refreshPreview(true);
+  },
+
+  openExportForSheets: async (relPaths) => {
+    const scopeMode: ExportScopeMode = relPaths.length > 1 ? 'group' : 'sheet';
+    set({
+      open: true,
+      scopeMode,
+      customSheetRelPaths: relPaths,
       error: null,
       lastSavedPath: null,
       progress: null,
@@ -223,11 +260,11 @@ export const useExportStore = create<ExportState>((set, get) => ({
   },
 
   closeExport: () => {
-    set({ open: false, progress: null, error: null });
+    set({ open: false, customSheetRelPaths: null, progress: null, error: null });
   },
 
   setScopeMode: (scopeMode) => {
-    set({ scopeMode, lastSavedPath: null });
+    set({ scopeMode, customSheetRelPaths: null, lastSavedPath: null });
     void get().refreshPreview(false);
   },
 
@@ -282,7 +319,10 @@ export const useExportStore = create<ExportState>((set, get) => ({
 
   buildRequest: () => {
     const s = get();
-    const { relPaths } = resolveExportScopePaths(s.scopeMode);
+    const relPaths =
+      s.customSheetRelPaths && s.customSheetRelPaths.length > 0
+        ? s.customSheetRelPaths
+        : resolveExportScopePaths(s.scopeMode).relPaths;
     return {
       scope_rel_paths: relPaths,
       format: s.format,
@@ -321,16 +361,25 @@ export const useExportStore = create<ExportState>((set, get) => ({
     const seq = ++previewSeq;
     set({ loadingPreview: true, error: null });
 
-    const res = await clioBridge.renderExportPreview(req);
-    if (seq !== previewSeq) return;
+    try {
+      const res = await clioBridge.renderExportPreview(req);
+      if (seq !== previewSeq) return;
 
-    if (res.status === 'ok') {
-      set({ preview: res.data, loadingPreview: false, error: null });
-    } else {
+      if (res.status === 'ok') {
+        set({ preview: res.data, loadingPreview: false, error: null });
+      } else {
+        set({
+          preview: null,
+          loadingPreview: false,
+          error: formatExportIpcError(res.error),
+        });
+      }
+    } catch (err) {
+      if (seq !== previewSeq) return;
       set({
         preview: null,
         loadingPreview: false,
-        error: t(res.error.user_key) || res.error.message,
+        error: formatExportIpcError(err),
       });
     }
   },
@@ -358,22 +407,35 @@ export const useExportStore = create<ExportState>((set, get) => ({
       return false;
     }
 
-    set({ exporting: true, error: null, progress: { stage: 'assembling', percent: 10, detail: t('Preparing manuscript…') } });
-    const res = await clioBridge.writeExportFile(req, chosenPath);
-    if (res.status === 'ok') {
-      set({
-        exporting: false,
-        lastSavedPath: res.data.output_path,
-        progress: { stage: 'done', percent: 100, detail: t('Export complete') },
-      });
-      toast.success(`${t('Exported successfully')}: ${res.data.output_path}`, { duration: 4500 });
-      return true;
-    }
+    set({
+      exporting: true,
+      error: null,
+      progress: { stage: 'assembling', percent: 10, detail: t('Preparing manuscript…') },
+    });
+    try {
+      const res = await clioBridge.writeExportFile(req, chosenPath);
+      if (res.status === 'ok') {
+        set({
+          exporting: false,
+          lastSavedPath: res.data.output_path,
+          progress: { stage: 'done', percent: 100, detail: t('Export complete') },
+        });
+        toast.success(`${t('Exported successfully')}: ${res.data.output_path}`, {
+          duration: 4500,
+        });
+        return true;
+      }
 
-    const msg = t(res.error.user_key) || res.error.message;
-    set({ exporting: false, error: msg, progress: null });
-    toast.error(msg, { duration: 5000 });
-    return false;
+      const msg = formatExportIpcError(res.error);
+      set({ exporting: false, error: msg, progress: null });
+      toast.error(msg, { duration: 5000 });
+      return false;
+    } catch (err) {
+      const msg = formatExportIpcError(err);
+      set({ exporting: false, error: msg, progress: null });
+      toast.error(msg, { duration: 5000 });
+      return false;
+    }
   },
 
   copyExportToClipboard: async () => {

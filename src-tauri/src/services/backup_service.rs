@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{Cursor, Write};
+use std::io::{BufReader, Write};
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
@@ -14,7 +14,39 @@ use crate::services::cloud_guard::CloudDetector;
 use crate::services::ignore_rules::should_ignore_dir_name;
 
 pub const MAX_BACKUPS_TO_KEEP: usize = 14;
+pub const MAX_BACKUP_IMAGE_BYTES: u64 = 15 * 1024 * 1024;
 const BACKUP_PREFIX: &str = "clio-backup-";
+
+enum BackupFileDecision {
+    Include,
+    SkipSilent,
+    SkipWithNote(String),
+}
+
+fn classify_backup_file(rel: &str, name: &str, path: &Path, size_bytes: u64) -> BackupFileDecision {
+    if rel.starts_with(".clio/") || name.eq_ignore_ascii_case(".order.json") {
+        return BackupFileDecision::Include;
+    }
+
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase());
+
+    match ext.as_deref() {
+        Some("md" | "markdown" | "bib") => BackupFileDecision::Include,
+        Some("png" | "jpg" | "jpeg" | "webp" | "svg" | "gif") => {
+            if size_bytes <= MAX_BACKUP_IMAGE_BYTES {
+                BackupFileDecision::Include
+            } else {
+                BackupFileDecision::SkipWithNote(format!(
+                    "{rel} (image exceeds 15 MiB limit — skipped)"
+                ))
+            }
+        }
+        _ => BackupFileDecision::SkipSilent,
+    }
+}
 
 fn backups_dir(workspace_root: &Path) -> PathBuf {
     workspace_root.join(".clio").join("backups")
@@ -42,27 +74,6 @@ fn should_skip_backup_entry(rel: &str, name: &str, is_dir: bool) -> bool {
         || lower.ends_with(".tmp")
         || lower.ends_with(".icloud")
         || lower.starts_with(".syncthing.")
-}
-
-fn write_zip_atomic(target: &Path, bytes: &[u8]) -> Result<(), AppError> {
-    let parent = target
-        .parent()
-        .ok_or_else(|| AppError::invalid_path("Invalid backup path"))?;
-    fs::create_dir_all(parent).map_err(|e| {
-        AppError::atomic_write_failed(format!("Cannot create backups directory: {e}"))
-    })?;
-    let mut tmp = NamedTempFile::new_in(parent).map_err(|e| {
-        AppError::atomic_write_failed(format!("Cannot create temp backup zip: {e}"))
-    })?;
-    tmp.write_all(bytes)
-        .map_err(|e| AppError::atomic_write_failed(format!("Failed writing backup zip: {e}")))?;
-    tmp.as_file()
-        .sync_all()
-        .map_err(|e| AppError::atomic_write_failed(format!("Failed syncing backup zip: {e}")))?;
-    tmp.persist(target).map_err(|e| {
-        AppError::atomic_write_failed(format!("Failed persisting backup zip: {}", e.error))
-    })?;
-    Ok(())
 }
 
 fn prune_old_backups(dir: &Path, keep: usize) -> u32 {
@@ -102,12 +113,20 @@ pub fn create_backup(
         return Err(AppError::not_found("Workspace directory does not exist"));
     }
 
+    let dir = backups_dir(workspace_root);
+    fs::create_dir_all(&dir).map_err(|e| {
+        AppError::atomic_write_failed(format!("Cannot create backups directory: {e}"))
+    })?;
+
     let mut missed_files: Vec<String> = Vec::new();
     let mut files_included: u32 = 0;
 
-    let mut buf = Cursor::new(Vec::new());
+    let mut tmp = NamedTempFile::new_in(&dir).map_err(|e| {
+        AppError::atomic_write_failed(format!("Cannot create temp backup zip: {e}"))
+    })?;
+
     {
-        let mut zip = ZipWriter::new(&mut buf);
+        let mut zip = ZipWriter::new(tmp.as_file_mut());
         let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
         let walker = WalkDir::new(workspace_root).into_iter().filter_entry(|e| {
@@ -139,30 +158,45 @@ pub fn create_backup(
                 Ok(p) => p.to_string_lossy().replace('\\', "/"),
                 Err(_) => continue,
             };
+            let name = entry.file_name().to_string_lossy();
 
-            if let Ok(meta) = entry.metadata() {
-                if cloud_detector.is_cloud_placeholder(path, &meta) {
+            let meta = entry.metadata().ok();
+            if let Some(ref m) = meta {
+                if cloud_detector.is_cloud_placeholder(path, m) {
                     missed_files.push(format!("{rel} (cloud placeholder — skipped)"));
                     continue;
                 }
             }
 
-            match fs::read(path) {
-                Ok(bytes) => {
-                    if let Err(err) = zip.start_file(&rel, opts) {
-                        missed_files.push(format!("{rel} (zip header error: {err})"));
-                        continue;
-                    }
-                    if let Err(err) = zip.write_all(&bytes) {
-                        missed_files.push(format!("{rel} (zip write error: {err})"));
-                        continue;
-                    }
-                    files_included += 1;
-                }
-                Err(err) => {
-                    missed_files.push(format!("{rel} ({err})"));
+            let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+            match classify_backup_file(&rel, &name, path, size_bytes) {
+                BackupFileDecision::Include => {}
+                BackupFileDecision::SkipSilent => continue,
+                BackupFileDecision::SkipWithNote(note) => {
+                    missed_files.push(note);
+                    continue;
                 }
             }
+
+            let file = match fs::File::open(path) {
+                Ok(f) => f,
+                Err(err) => {
+                    missed_files.push(format!("{rel} ({err})"));
+                    continue;
+                }
+            };
+
+            if let Err(err) = zip.start_file(&rel, opts) {
+                missed_files.push(format!("{rel} (zip header error: {err})"));
+                continue;
+            }
+
+            let mut reader = BufReader::new(file);
+            if let Err(err) = std::io::copy(&mut reader, &mut zip) {
+                missed_files.push(format!("{rel} (zip stream error: {err})"));
+                continue;
+            }
+            files_included += 1;
         }
 
         if !missed_files.is_empty() {
@@ -177,12 +211,20 @@ pub fn create_backup(
             .map_err(|e| AppError::internal(format!("Failed finalizing backup zip: {e}")))?;
     }
 
-    let archive_bytes = buf.into_inner();
-    // Verify readability of zip before committing to disk
-    ZipArchive::new(Cursor::new(&archive_bytes))
-        .map_err(|e| AppError::internal(format!("Backup zip failed integrity readback: {e}")))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| AppError::atomic_write_failed(format!("Failed syncing backup zip: {e}")))?;
 
-    let dir = backups_dir(workspace_root);
+    // Verify readability directly from disk without buffering the archive in RAM
+    {
+        let verify_file = fs::File::open(tmp.path()).map_err(|e| {
+            AppError::internal(format!("Backup zip failed reopen verification: {e}"))
+        })?;
+        ZipArchive::new(verify_file).map_err(|e| {
+            AppError::internal(format!("Backup zip failed integrity readback: {e}"))
+        })?;
+    }
+
     let stamp = Utc::now().format("%Y-%m-%d-%H%M%S").to_string();
     let mut file_name = format!("{BACKUP_PREFIX}{stamp}.zip");
     let mut target = dir.join(&file_name);
@@ -193,7 +235,9 @@ pub fn create_backup(
         suffix += 1;
     }
 
-    write_zip_atomic(&target, &archive_bytes)?;
+    tmp.persist(&target).map_err(|e| {
+        AppError::atomic_write_failed(format!("Failed persisting backup zip: {}", e.error))
+    })?;
     let pruned_count = prune_old_backups(&dir, MAX_BACKUPS_TO_KEEP);
 
     Ok(BackupResult {
@@ -328,5 +372,58 @@ mod tests {
         assert!(manual.pruned_count >= 2);
         let listed = list_backups(dir.path()).expect("list");
         assert_eq!(listed.len(), MAX_BACKUPS_TO_KEEP);
+    }
+
+    #[test]
+    fn backup_service_streams_to_disk_and_skips_non_project_multimedia_and_oversized_assets() {
+        let dir = tempdir().expect("dir");
+        fs::write(dir.path().join("cap1.md"), "# Uno\n\nTexto del capítulo.\n").expect("cap1");
+        fs::write(dir.path().join("refs.bib"), "@book{a, title={A}}\n").expect("bib");
+        fs::write(dir.path().join(".order.json"), "[\"cap1.md\"]").expect("order");
+        fs::create_dir_all(dir.path().join(".clio/snapshots/cap1.md")).expect("clio snaps");
+        fs::write(dir.path().join(".clio/filters.json"), "[]").expect("filters");
+        fs::write(dir.path().join(".clio/snapshots/cap1.md/old.md"), "old").expect("snap");
+        fs::write(dir.path().join("portada.png"), vec![1u8; 128]).expect("png");
+        fs::write(dir.path().join("video.mp4"), vec![2u8; 512]).expect("mp4");
+        fs::write(dir.path().join("instalador.exe"), vec![3u8; 512]).expect("exe");
+        fs::write(dir.path().join("datos.bin"), vec![4u8; 512]).expect("bin");
+        let gigante = fs::File::create(dir.path().join("gigante.png")).expect("create gigante");
+        gigante
+            .set_len(15 * 1024 * 1024 + 1)
+            .expect("set_len gigante > 15 MiB");
+        drop(gigante);
+
+        let detector = FakeCloudDetector {
+            cloud_names: HashSet::new(),
+        };
+        let res = create_backup(dir.path(), &detector).expect("create_backup must succeed");
+
+        let zip_file = fs::File::open(&res.archive_path).expect("open zip");
+        let mut archive = ZipArchive::new(zip_file).expect("valid zip archive");
+
+        for expected in [
+            "cap1.md",
+            "refs.bib",
+            ".order.json",
+            ".clio/filters.json",
+            "portada.png",
+            "_left-out-of-this-backup.txt",
+        ] {
+            assert!(archive.by_name(expected).is_ok(), "missing {expected}");
+        }
+        for excluded in [
+            "video.mp4",
+            "instalador.exe",
+            "datos.bin",
+            "gigante.png",
+            ".clio/snapshots/cap1.md/old.md",
+        ] {
+            assert!(archive.by_name(excluded).is_err(), "unexpected {excluded}");
+        }
+        assert!(
+            res.missed_files.iter().any(|m| m.contains("gigante.png")),
+            "oversized image must be reported in missed_files: {:?}",
+            res.missed_files
+        );
     }
 }

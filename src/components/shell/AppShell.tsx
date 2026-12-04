@@ -26,15 +26,18 @@ import { useEditorStore } from '../../store/editorStore';
 import { useGlueStore } from '../../store/glueStore';
 import { useInspectorStore } from '../../store/inspectorStore';
 import { useWorkbenchViewStore } from '../../store/workbenchViewStore';
-import { useWorkspaceStore } from '../../store/workspaceStore';
+import { parseScopedRelPath, useWorkspaceStore } from '../../store/workspaceStore';
 import { BookshelfOverlay } from '../bookshelf/BookshelfOverlay';
 import { CommandPalette } from '../command/CommandPalette';
 import { QuickExportPopover } from '../export/QuickExportPopover';
+import { AboutClioModal, QuickReferenceModal } from '../help/QuickReferenceModal';
+import { PreferencesModal } from '../preferences/PreferencesModal';
 import { ColumnResizeHandle } from './ColumnResizeHandle';
 import { DarlingsPane } from './DarlingsPane';
 import { EditorStage } from './EditorStage';
 import { InspectorDrawer } from './InspectorDrawer';
 import { LibrarySidebar } from './LibrarySidebar';
+import { MenuBar } from './MenuBar';
 import { SheetListPane } from './SheetListPane';
 import { TitleBar } from './TitleBar';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
@@ -67,6 +70,12 @@ export function handleWorkbenchDragEnd(event: DragEndEvent): void {
   ) {
     const sourceRelPath = String(activeData.relPath ?? '');
     const targetFolderRelPath = String(overData.relPath ?? '');
+    const srcParsed = parseScopedRelPath(sourceRelPath);
+    const dstParsed = parseScopedRelPath(targetFolderRelPath);
+    if (srcParsed && dstParsed && srcParsed.rootId !== dstParsed.rootId) {
+      toast.info(t('Cannot move sheets between different mounted folders'), { duration: 3500 });
+      return;
+    }
     if (sourceRelPath && activeData.folderRelPath !== targetFolderRelPath) {
       void ws.moveSheetToFolder(sourceRelPath, targetFolderRelPath);
     }
@@ -177,6 +186,8 @@ const InspectorSlot = memo(function InspectorSlot() {
 
 export function AppShell() {
   const theme = useAppStore((s) => s.theme);
+  const locale = useAppStore((s) => s.locale);
+  void locale;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -185,6 +196,18 @@ export function AppShell() {
 
   useEffect(() => {
     const unbindKeys = bindGlobalShortcuts();
+    const onContextMenu = (event: MouseEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, [contenteditable="true"], .cm-content, .cm-editor')
+      ) {
+        return;
+      }
+      event.preventDefault();
+    };
+    document.addEventListener('contextmenu', onContextMenu, true);
+
     const onBlur = () => {
       void useEditorStore.getState().flushActiveSheet();
       void useGlueStore.getState().flushAllDirty();
@@ -209,6 +232,7 @@ export function AppShell() {
 
     return () => {
       unbindKeys();
+      document.removeEventListener('contextmenu', onContextMenu, true);
       window.removeEventListener('blur', onBlur);
       unlistenClose?.();
     };
@@ -221,6 +245,7 @@ export function AppShell() {
       className="w-full h-screen flex flex-col overflow-hidden"
     >
       <TitleBar />
+      <MenuBar />
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -235,6 +260,9 @@ export function AppShell() {
       </DndContext>
       <CommandPalette />
       <BookshelfOverlay />
+      <PreferencesModal />
+      <QuickReferenceModal />
+      <AboutClioModal />
       <QuickExportPopover />
       <UnsavedCloseDialog />
       <Toaster

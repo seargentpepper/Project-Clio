@@ -1,6 +1,8 @@
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::UNIX_EPOCH;
 
@@ -10,11 +12,12 @@ use tempfile::NamedTempFile;
 use crate::error::AppError;
 use crate::models::workspace::{
     BatchSheetItem, CreateSheetResult, DailyCountsPayload, DarlingEntry, DarlingsPayload,
-    FolderNode, MoveItemResult, RenameItemResult, RestoreSnapshotResult, SavedFiltersPayload,
-    SavedSmartFilter, SheetDocument, SheetMetaPatch, SheetMetadata, SheetPreview, SheetSaveOutcome,
-    SheetSaveResult, SheetSummary, SmartFilterQuery, SnapshotDiffResult, SnapshotEntry,
-    SnapshotKind, SortRuleKind, SplitSheetResult, UpdateMetaResult, WorkspaceSnapshot,
-    WorkspaceSortRules,
+    FolderNode, MountStatus, MountedWorkspacePayload, MountedWorkspaceSnapshot, MoveItemResult,
+    RenameItemResult, RestoreSnapshotResult, SavedFiltersPayload, SavedSmartFilter,
+    SessionRootsPayload, SheetDocument, SheetMetaPatch, SheetMetadata, SheetPreview,
+    SheetSaveOutcome, SheetSaveResult, SheetSummary, SmartFilterQuery, SnapshotDiffResult,
+    SnapshotEntry, SnapshotKind, SortRuleKind, SplitSheetResult, UpdateMetaResult,
+    WorkspaceSnapshot, WorkspaceSortRules,
 };
 use crate::services::cloud_guard::{CloudDetector, OsCloudDetector};
 use crate::services::darlings_service::{delete_darling, list_darlings, stash_darling};
@@ -32,7 +35,8 @@ use crate::services::order_resolver::{
     remove_from_order_manifest_if_present, sort_entries_for_dir, write_order_manifest_atomic,
 };
 use crate::services::path_guard::{
-    resolve_contained_path, to_rel_posix_path, validate_single_segment_name,
+    format_scoped_rel_path, parse_scoped_rel_path, resolve_contained_path, to_rel_posix_path,
+    validate_single_segment_name,
 };
 use crate::services::snapshot_service::{
     compute_snapshot_diff, list_snapshots, maybe_take_daily_snapshot, read_snapshot_text,
@@ -70,9 +74,90 @@ impl TrashProvider for SystemTrashProvider {
     }
 }
 
-pub struct WorkspaceService {
-    active_root: RwLock<Option<PathBuf>>,
+struct MountedRootState {
+    root_id: String,
+    canon_root: PathBuf,
+    root_path: String,
+    root_name: String,
+    scoped: AtomicBool,
     sheets_index: DashMap<String, SheetSummary>,
+    loaded_folders: RwLock<HashSet<String>>,
+}
+
+impl MountedRootState {
+    fn is_scoped(&self) -> bool {
+        self.scoped.load(Ordering::Relaxed)
+    }
+
+    fn set_scoped(&self, val: bool) {
+        self.scoped.store(val, Ordering::Relaxed);
+    }
+
+    fn mark_folder_loaded(&self, folder_rel_path: &str) {
+        if let Ok(mut guard) = self.loaded_folders.write() {
+            guard.insert(folder_rel_path.to_string());
+        }
+    }
+
+    fn is_folder_loaded(&self, folder_rel_path: &str) -> bool {
+        self.loaded_folders
+            .read()
+            .map(|guard| guard.contains(folder_rel_path))
+            .unwrap_or(false)
+    }
+
+    fn remove_prefix_from_index(&self, rel_path: &str) {
+        let prefix = format!("{rel_path}/");
+        self.sheets_index
+            .retain(|k, _| k != rel_path && !k.starts_with(&prefix));
+        if let Ok(mut guard) = self.loaded_folders.write() {
+            guard.retain(|k| k != rel_path && !k.starts_with(&prefix));
+        }
+    }
+
+    fn rename_prefix_in_index(&self, old_rel: &str, new_rel: &str) {
+        let old_prefix = format!("{old_rel}/");
+        let moved: Vec<(String, SheetSummary)> = self
+            .sheets_index
+            .iter()
+            .filter(|entry| entry.key() == old_rel || entry.key().starts_with(&old_prefix))
+            .map(|entry| (entry.key().clone(), entry.value().clone()))
+            .collect();
+        for (k, _) in &moved {
+            self.sheets_index.remove(k);
+        }
+        for (_, mut summary) in moved {
+            if let Some(rest) = summary.rel_path.strip_prefix(&old_prefix) {
+                summary.rel_path = format!("{new_rel}/{rest}");
+            }
+            if summary.folder_rel_path == old_rel {
+                summary.folder_rel_path = new_rel.to_string();
+            } else if let Some(rest) = summary.folder_rel_path.strip_prefix(&old_prefix) {
+                summary.folder_rel_path = format!("{new_rel}/{rest}");
+            }
+            self.sheets_index.insert(summary.rel_path.clone(), summary);
+        }
+        if let Ok(mut guard) = self.loaded_folders.write() {
+            let updated: HashSet<String> = guard
+                .iter()
+                .map(|item| {
+                    if item == old_rel {
+                        new_rel.to_string()
+                    } else if let Some(rest) = item.strip_prefix(&old_prefix) {
+                        format!("{new_rel}/{rest}")
+                    } else {
+                        item.clone()
+                    }
+                })
+                .collect();
+            *guard = updated;
+        }
+    }
+}
+
+pub struct WorkspaceService {
+    mounted_roots: RwLock<Vec<Arc<MountedRootState>>>,
+    active_root_id: RwLock<Option<String>>,
     cloud_detector: Arc<dyn CloudDetector>,
     trash_provider: Arc<dyn TrashProvider>,
     fingerprints: WriteFingerprintRegistry,
@@ -94,8 +179,8 @@ impl WorkspaceService {
         trash_provider: Arc<dyn TrashProvider>,
     ) -> Self {
         Self {
-            active_root: RwLock::new(None),
-            sheets_index: DashMap::new(),
+            mounted_roots: RwLock::new(Vec::new()),
+            active_root_id: RwLock::new(None),
             cloud_detector,
             trash_provider,
             fingerprints: WriteFingerprintRegistry::default(),
@@ -106,8 +191,74 @@ impl WorkspaceService {
         &self.fingerprints
     }
 
+    fn compute_root_id(canon_root: &Path) -> String {
+        let display = clean_display_path(canon_root);
+        #[cfg(target_os = "windows")]
+        let key = display.to_ascii_lowercase();
+        #[cfg(not(target_os = "windows"))]
+        let key = display;
+        let hex = WriteFingerprintRegistry::hash_hex(key.as_bytes());
+        format!("r-{}", &hex[..10])
+    }
+
+    fn root_display_and_name(canon_root: &Path) -> (String, String) {
+        let root_display = clean_display_path(canon_root);
+        let root_name = canon_root
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| root_display.clone());
+        (root_display, root_name)
+    }
+
+    fn active_root_state(&self) -> Option<Arc<MountedRootState>> {
+        let active_id = self.active_root_id.read().ok().and_then(|g| g.clone());
+        let roots = self.mounted_roots.read().ok()?;
+        if let Some(ref target_id) = active_id {
+            if let Some(found) = roots.iter().find(|r| &r.root_id == target_id) {
+                return Some(Arc::clone(found));
+            }
+        }
+        roots.first().cloned()
+    }
+
     pub fn active_root(&self) -> Option<PathBuf> {
-        self.active_root.read().ok().and_then(|guard| guard.clone())
+        self.active_root_state().map(|r| r.canon_root.clone())
+    }
+
+    pub fn active_root_id(&self) -> Option<String> {
+        self.active_root_state().map(|r| r.root_id.clone())
+    }
+
+    pub fn resolve_root_for_path(&self, raw_rel: &str) -> Option<(PathBuf, String)> {
+        if let Some((root_id, inner)) = parse_scoped_rel_path(raw_rel) {
+            let roots = self.mounted_roots.read().ok()?;
+            let found = roots.iter().find(|r| r.root_id == root_id)?;
+            return Some((found.canon_root.clone(), inner.to_string()));
+        }
+        self.active_root().map(|r| (r, raw_rel.to_string()))
+    }
+
+    fn resolve_root_and_inner(
+        &self,
+        raw_rel: &str,
+    ) -> Result<(Arc<MountedRootState>, String, bool), AppError> {
+        if let Some((root_id, inner)) = parse_scoped_rel_path(raw_rel) {
+            let roots = self
+                .mounted_roots
+                .read()
+                .map_err(|_| AppError::internal("Mounted roots lock poisoned"))?;
+            let found = roots.iter().find(|r| r.root_id == root_id).ok_or_else(|| {
+                AppError::not_found(format!("Mounted workspace not found for root '{root_id}'"))
+            })?;
+            return Ok((Arc::clone(found), inner.to_string(), true));
+        }
+        let state = self
+            .active_root_state()
+            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
+        let scoped = state.is_scoped();
+        Ok((state, raw_rel.to_string(), scoped))
     }
 
     pub fn cloud_detector(&self) -> &Arc<dyn CloudDetector> {
@@ -115,7 +266,72 @@ impl WorkspaceService {
     }
 
     pub fn indexed_sheet_count(&self) -> usize {
-        self.sheets_index.len()
+        self.mounted_roots
+            .read()
+            .map(|roots| roots.iter().map(|r| r.sheets_index.len()).sum())
+            .unwrap_or(0)
+    }
+
+    fn scope_summary(root_id: &str, mut summary: SheetSummary, scoped: bool) -> SheetSummary {
+        if scoped {
+            summary.rel_path = format_scoped_rel_path(root_id, &summary.rel_path);
+            summary.folder_rel_path = format_scoped_rel_path(root_id, &summary.folder_rel_path);
+        }
+        summary
+    }
+
+    fn scope_folder_node(root_id: &str, mut node: FolderNode, scoped: bool) -> FolderNode {
+        if scoped {
+            node.rel_path = format_scoped_rel_path(root_id, &node.rel_path);
+            node.children = node
+                .children
+                .into_iter()
+                .map(|c| Self::scope_folder_node(root_id, c, true))
+                .collect();
+        }
+        node
+    }
+
+    fn scope_snapshot(
+        root_id: &str,
+        mut snapshot: WorkspaceSnapshot,
+        scoped: bool,
+    ) -> WorkspaceSnapshot {
+        if scoped {
+            snapshot.tree = Self::scope_folder_node(root_id, snapshot.tree, true);
+            snapshot.sheets = snapshot
+                .sheets
+                .into_iter()
+                .map(|s| Self::scope_summary(root_id, s, true))
+                .collect();
+        }
+        snapshot
+    }
+
+    fn build_mounted_root_state(
+        &self,
+        canon_root: PathBuf,
+        scoped: bool,
+    ) -> Result<(Arc<MountedRootState>, WorkspaceSnapshot), AppError> {
+        let snapshot = self.scan_root_light(&canon_root)?;
+        let root_id = Self::compute_root_id(&canon_root);
+        let (root_path, root_name) = Self::root_display_and_name(&canon_root);
+        let sheets_index = DashMap::new();
+        for sheet in &snapshot.sheets {
+            sheets_index.insert(sheet.rel_path.clone(), sheet.clone());
+        }
+        let mut loaded = HashSet::new();
+        loaded.insert(String::new());
+        let state = Arc::new(MountedRootState {
+            root_id,
+            canon_root,
+            root_path,
+            root_name,
+            scoped: AtomicBool::new(scoped),
+            sheets_index,
+            loaded_folders: RwLock::new(loaded),
+        });
+        Ok((state, snapshot))
     }
 
     pub fn open_workspace(&self, root_path: &Path) -> Result<WorkspaceSnapshot, AppError> {
@@ -133,26 +349,286 @@ impl WorkspaceService {
             ))
         })?;
 
-        let snapshot = self.scan_root(&canon_root)?;
+        let (state, snapshot) = self.build_mounted_root_state(canon_root, false)?;
+        let new_id = state.root_id.clone();
 
-        if let Ok(mut guard) = self.active_root.write() {
-            *guard = Some(canon_root);
+        if let Ok(mut guard) = self.mounted_roots.write() {
+            *guard = vec![state];
         }
-
-        self.sheets_index.clear();
-        for sheet in &snapshot.sheets {
-            self.sheets_index
-                .insert(sheet.rel_path.clone(), sheet.clone());
+        if let Ok(mut guard) = self.active_root_id.write() {
+            *guard = Some(new_id);
         }
 
         Ok(snapshot)
     }
 
+    pub fn mount_folder(&self, root_path: &Path) -> Result<MountedWorkspacePayload, AppError> {
+        if !root_path.exists() || !root_path.is_dir() {
+            return Err(AppError::not_found(format!(
+                "Workspace directory not found: {}",
+                root_path.display()
+            )));
+        }
+
+        let canon_root = fs::canonicalize(root_path).map_err(|e| {
+            AppError::not_found(format!(
+                "Cannot canonicalize workspace directory '{}': {e}",
+                root_path.display()
+            ))
+        })?;
+
+        if let Ok(roots) = self.mounted_roots.read() {
+            for existing in roots.iter() {
+                if existing.canon_root == canon_root {
+                    let existing_id = existing.root_id.clone();
+                    let conflict_name = existing.root_name.clone();
+                    drop(roots);
+                    if let Ok(mut active_guard) = self.active_root_id.write() {
+                        *active_guard = Some(existing_id.clone());
+                    }
+                    return Ok(MountedWorkspacePayload {
+                        root_id: existing_id,
+                        status: MountStatus::AlreadyMounted,
+                        conflict_root_name: Some(conflict_name),
+                        session: self.list_mounted(),
+                    });
+                }
+                if canon_root.starts_with(&existing.canon_root)
+                    || existing.canon_root.starts_with(&canon_root)
+                {
+                    return Ok(MountedWorkspacePayload {
+                        root_id: existing.root_id.clone(),
+                        status: MountStatus::OverlapsExisting,
+                        conflict_root_name: Some(existing.root_name.clone()),
+                        session: self.list_mounted(),
+                    });
+                }
+            }
+        }
+
+        let (state, _) = self.build_mounted_root_state(canon_root, true)?;
+        let new_id = state.root_id.clone();
+
+        if let Ok(mut roots) = self.mounted_roots.write() {
+            for existing in roots.iter() {
+                existing.set_scoped(true);
+            }
+            roots.push(state);
+        }
+        if let Ok(mut active_guard) = self.active_root_id.write() {
+            *active_guard = Some(new_id.clone());
+        }
+
+        Ok(MountedWorkspacePayload {
+            root_id: new_id,
+            status: MountStatus::Mounted,
+            conflict_root_name: None,
+            session: self.list_mounted(),
+        })
+    }
+
+    pub fn unmount_folder(&self, root_id: &str) -> Result<SessionRootsPayload, AppError> {
+        let (removed, next_active) = {
+            let mut roots = self
+                .mounted_roots
+                .write()
+                .map_err(|_| AppError::internal("Mounted roots lock poisoned"))?;
+            let before = roots.len();
+            if root_id == "solo" && roots.len() == 1 && !roots[0].is_scoped() {
+                roots.clear();
+            } else {
+                roots.retain(|r| r.root_id != root_id);
+            }
+            (
+                roots.len() != before,
+                roots.first().map(|r| r.root_id.clone()),
+            )
+        };
+
+        if !removed {
+            return Err(AppError::not_found(format!(
+                "Mounted workspace not found for root '{root_id}'"
+            )));
+        }
+
+        if let Ok(mut active_guard) = self.active_root_id.write() {
+            if active_guard.as_deref() == Some(root_id) || next_active.is_none() {
+                *active_guard = next_active;
+            }
+        }
+
+        Ok(self.list_mounted())
+    }
+
+    pub fn list_mounted(&self) -> SessionRootsPayload {
+        let snapshots = {
+            let Ok(roots_guard) = self.mounted_roots.read() else {
+                return SessionRootsPayload::default();
+            };
+            roots_guard.iter().cloned().collect::<Vec<_>>()
+        };
+
+        let mut mounted_snapshots = Vec::with_capacity(snapshots.len());
+        for state in &snapshots {
+            if let Ok(snap) = self.build_snapshot_from_root(state, true) {
+                mounted_snapshots.push(MountedWorkspaceSnapshot {
+                    root_id: state.root_id.clone(),
+                    root_path: snap.root_path,
+                    root_name: snap.root_name,
+                    tree: snap.tree,
+                    sheets: snap.sheets,
+                });
+            }
+        }
+
+        let active_root_id = self.active_root_id.read().ok().and_then(|g| g.clone());
+        SessionRootsPayload {
+            roots: mounted_snapshots,
+            active_root_id,
+        }
+    }
+
+    pub fn load_folder(
+        &self,
+        folder_rel_path: &str,
+        recursive: bool,
+    ) -> Result<WorkspaceSnapshot, AppError> {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(folder_rel_path)?;
+        let target_dir = resolve_contained_path(&state.canon_root, &inner_rel)?;
+        if !target_dir.exists() || !target_dir.is_dir() {
+            return Err(AppError::not_found(format!(
+                "Folder not found: '{folder_rel_path}'"
+            )));
+        }
+
+        let norm_rel = to_rel_posix_path(&state.canon_root, &target_dir).unwrap_or_default();
+        self.load_directory_into_root(&state, &target_dir, &norm_rel, recursive)?;
+        self.build_snapshot_from_root(&state, scoped)
+    }
+
+    fn load_directory_into_root(
+        &self,
+        state: &MountedRootState,
+        dir: &Path,
+        dir_rel: &str,
+        recursive: bool,
+    ) -> Result<(), AppError> {
+        self.reload_direct_folder_entries_in_root(state, dir_rel)?;
+        state.mark_folder_loaded(dir_rel);
+
+        if !recursive {
+            return Ok(());
+        }
+
+        let read_dir = fs::read_dir(dir).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                AppError::permission_denied(format!(
+                    "Cannot read directory '{}': {e}",
+                    dir.display()
+                ))
+            } else {
+                AppError::internal(format!("Failed reading directory '{}': {e}", dir.display()))
+            }
+        })?;
+
+        let mut subdirs: Vec<(String, PathBuf)> = Vec::new();
+        for entry_res in read_dir {
+            let Ok(entry) = entry_res else {
+                continue;
+            };
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_symlink() || !ft.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !should_ignore_dir_name(&name) {
+                subdirs.push((name, entry.path()));
+            }
+        }
+        sort_entries_for_dir(dir, &mut subdirs, |(name, _)| name.as_str());
+
+        for (_, sub_path) in subdirs {
+            if let Some(sub_rel) = to_rel_posix_path(&state.canon_root, &sub_path) {
+                self.load_directory_into_root(state, &sub_path, &sub_rel, true)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn refresh_active_workspace(&self) -> Result<WorkspaceSnapshot, AppError> {
-        let root = self
-            .active_root()
+        let state = self
+            .active_root_state()
             .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        self.open_workspace(&root)
+        let loaded: Vec<String> = state
+            .loaded_folders
+            .read()
+            .map(|g| g.iter().cloned().collect())
+            .unwrap_or_default();
+
+        for folder_rel in loaded {
+            self.reload_direct_folder_entries_in_root(&state, &folder_rel)?;
+        }
+        self.build_snapshot_from_root(&state, state.is_scoped())
+    }
+
+    fn apply_changed_paths_in_root(&self, state: &MountedRootState, changed_rel_paths: &[String]) {
+        for rel in changed_rel_paths {
+            let Ok(target) = resolve_contained_path(&state.canon_root, rel) else {
+                continue;
+            };
+            if !target.exists() {
+                state.remove_prefix_from_index(rel);
+                continue;
+            }
+            if target.is_file() && is_markdown_file(&target) {
+                let parent_rel = rel.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+                if state.is_folder_loaded(parent_rel) {
+                    self.upsert_sheet_in_root(state, &target);
+                }
+            } else if target.is_dir() && state.is_folder_loaded(rel) {
+                let _ = self.reload_direct_folder_entries_in_root(state, rel);
+            }
+        }
+    }
+
+    pub fn refresh_changed_paths(
+        &self,
+        changed_rel_paths: &[String],
+    ) -> Result<WorkspaceSnapshot, AppError> {
+        let state = self
+            .active_root_state()
+            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
+        self.apply_changed_paths_in_root(&state, changed_rel_paths);
+        self.build_snapshot_from_root(&state, state.is_scoped())
+    }
+
+    pub fn refresh_changed_paths_for_root(
+        &self,
+        root_id: &str,
+        changed_rel_paths: &[String],
+    ) -> Result<(WorkspaceSnapshot, Vec<String>), AppError> {
+        let state = {
+            let roots = self
+                .mounted_roots
+                .read()
+                .map_err(|_| AppError::internal("Mounted roots lock poisoned"))?;
+            roots
+                .iter()
+                .find(|r| r.root_id == root_id)
+                .cloned()
+                .ok_or_else(|| {
+                    AppError::not_found(format!("Mounted workspace not found for root '{root_id}'"))
+                })?
+        };
+        self.apply_changed_paths_in_root(&state, changed_rel_paths);
+        let snapshot = self.build_snapshot_from_root(&state, true)?;
+        let scoped_changed = changed_rel_paths
+            .iter()
+            .map(|p| format_scoped_rel_path(root_id, p))
+            .collect();
+        Ok((snapshot, scoped_changed))
     }
 
     pub fn create_folder(
@@ -160,11 +636,9 @@ impl WorkspaceService {
         parent_rel_path: &str,
         name: &str,
     ) -> Result<WorkspaceSnapshot, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
+        let (state, inner_parent, scoped) = self.resolve_root_and_inner(parent_rel_path)?;
         let valid_name = validate_single_segment_name(name)?;
-        let parent_dir = resolve_contained_path(&root, parent_rel_path)?;
+        let parent_dir = resolve_contained_path(&state.canon_root, &inner_parent)?;
         if !parent_dir.is_dir() {
             return Err(AppError::not_found(format!(
                 "Parent folder not found: '{parent_rel_path}'"
@@ -188,8 +662,11 @@ impl WorkspaceService {
             _ => AppError::internal(format!("Failed creating folder '{valid_name}': {e}")),
         })?;
 
-        self.fingerprints.record_write(target, None);
-        self.open_workspace(&root)
+        self.fingerprints.record_write(target.clone(), None);
+        if let Some(new_rel) = to_rel_posix_path(&state.canon_root, &target) {
+            state.mark_folder_loaded(&new_rel);
+        }
+        self.build_snapshot_from_root(&state, scoped)
     }
 
     pub fn create_sheet(
@@ -197,9 +674,7 @@ impl WorkspaceService {
         parent_rel_path: &str,
         name: &str,
     ) -> Result<CreateSheetResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
+        let (state, inner_parent, scoped) = self.resolve_root_and_inner(parent_rel_path)?;
         let valid_base = validate_single_segment_name(name)?;
         let lower = valid_base.to_ascii_lowercase();
         let file_name = if lower.ends_with(".md") || lower.ends_with(".markdown") {
@@ -208,7 +683,7 @@ impl WorkspaceService {
             format!("{valid_base}.md")
         };
 
-        let parent_dir = resolve_contained_path(&root, parent_rel_path)?;
+        let parent_dir = resolve_contained_path(&state.canon_root, &inner_parent)?;
         if !parent_dir.is_dir() {
             return Err(AppError::not_found(format!(
                 "Parent folder not found: '{parent_rel_path}'"
@@ -259,9 +734,179 @@ impl WorkspaceService {
         self.fingerprints
             .record_write(target.clone(), Some(content_bytes));
 
-        let created_rel_path = to_rel_posix_path(&root, &target)
+        let inner_created_rel = to_rel_posix_path(&state.canon_root, &target)
             .ok_or_else(|| AppError::invalid_path("Created sheet escaped workspace root"))?;
-        let snapshot = self.open_workspace(&root)?;
+        self.upsert_sheet_in_root(&state, &target);
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let created_rel_path = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_created_rel)
+        } else {
+            inner_created_rel
+        };
+
+        Ok(CreateSheetResult {
+            snapshot,
+            created_rel_path,
+        })
+    }
+
+    fn insert_after_in_folder_manifest(
+        &self,
+        parent_dir: &Path,
+        after_name: &str,
+        new_name: &str,
+    ) -> Result<(), AppError> {
+        let mut current_entries: Vec<String> = fs::read_dir(parent_dir)
+            .map_err(|e| AppError::internal(format!("Failed reading parent dir: {e}")))?
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| entry.file_name().to_str().map(ToOwned::to_owned))
+            .filter(|name| !name.starts_with('.'))
+            .collect();
+        sort_entries_for_dir(parent_dir, &mut current_entries, |s| s.as_str());
+        let order_bytes =
+            insert_after_in_order_manifest(parent_dir, &current_entries, after_name, new_name)?;
+        self.fingerprints
+            .record_write(parent_dir.join(".order.json"), Some(&order_bytes));
+        Ok(())
+    }
+
+    pub fn duplicate_sheet(&self, rel_path: &str) -> Result<CreateSheetResult, AppError> {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
+        let meta = fs::metadata(&target)
+            .map_err(|_| AppError::not_found(format!("Sheet not found: '{rel_path}'")))?;
+        if !meta.is_file() {
+            return Err(AppError::invalid_path(format!(
+                "Path is not a file: '{rel_path}'"
+            )));
+        }
+        if self.cloud_detector.is_cloud_placeholder(&target, &meta) {
+            return Err(AppError::cloud_placeholder(format!(
+                "Sheet '{rel_path}' is a cloud-only placeholder"
+            )));
+        }
+
+        let disk_bytes = fs::read(&target).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                AppError::permission_denied(format!("Cannot read sheet '{rel_path}': {e}"))
+            } else {
+                AppError::internal(format!("Failed reading sheet '{rel_path}': {e}"))
+            }
+        })?;
+
+        let orig_file_name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| AppError::invalid_path("Invalid sheet file name"))?
+            .to_string();
+        let orig_stem = target
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&orig_file_name)
+            .to_string();
+        let ext = target.extension().and_then(|s| s.to_str()).unwrap_or("md");
+
+        let raw_text = String::from_utf8_lossy(&disk_bytes);
+        let parsed = parse_markdown_document(&raw_text, &orig_stem);
+        if parsed.frontmatter_malformed {
+            return Err(AppError::malformed_frontmatter(format!(
+                "Cannot duplicate '{rel_path}' while YAML frontmatter is malformed"
+            )));
+        }
+
+        let parent_dir = target
+            .parent()
+            .ok_or_else(|| AppError::invalid_path("Sheet has no parent directory"))?;
+
+        let mut new_file_name = format!("{orig_stem} (copia).{ext}");
+        let mut new_path = parent_dir.join(&new_file_name);
+        let mut suffix: u32 = 2;
+        while new_path.exists() {
+            new_file_name = format!("{orig_stem} (copia {suffix}).{ext}");
+            new_path = parent_dir.join(&new_file_name);
+            suffix = suffix.saturating_add(1);
+        }
+
+        Self::write_bytes_atomic(parent_dir, &new_path, &disk_bytes)?;
+        self.fingerprints
+            .record_write(new_path.clone(), Some(&disk_bytes));
+        self.insert_after_in_folder_manifest(parent_dir, &orig_file_name, &new_file_name)?;
+
+        let inner_created_rel = to_rel_posix_path(&state.canon_root, &new_path)
+            .ok_or_else(|| AppError::invalid_path("Duplicated sheet escaped workspace root"))?;
+        self.upsert_sheet_in_root(&state, &new_path);
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let created_rel_path = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_created_rel)
+        } else {
+            inner_created_rel
+        };
+
+        Ok(CreateSheetResult {
+            snapshot,
+            created_rel_path,
+        })
+    }
+
+    pub fn create_sheet_after(
+        &self,
+        parent_rel_path: &str,
+        after_file_name: &str,
+        name: &str,
+    ) -> Result<CreateSheetResult, AppError> {
+        let (state, inner_parent, scoped) = self.resolve_root_and_inner(parent_rel_path)?;
+        let valid_base = validate_single_segment_name(name)?;
+        let lower = valid_base.to_ascii_lowercase();
+        let requested_stem = if lower.ends_with(".md") || lower.ends_with(".markdown") {
+            Path::new(&valid_base)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(&valid_base)
+                .to_string()
+        } else {
+            valid_base.clone()
+        };
+        let ext = if lower.ends_with(".markdown") {
+            "markdown"
+        } else {
+            "md"
+        };
+
+        let parent_dir = resolve_contained_path(&state.canon_root, &inner_parent)?;
+        if !parent_dir.is_dir() {
+            return Err(AppError::not_found(format!(
+                "Parent folder not found: '{parent_rel_path}'"
+            )));
+        }
+
+        let mut file_name = format!("{requested_stem}.{ext}");
+        let mut target = parent_dir.join(&file_name);
+        let mut suffix: u32 = 2;
+        while target.exists() {
+            file_name = format!("{requested_stem} ({suffix}).{ext}");
+            target = parent_dir.join(&file_name);
+            suffix = suffix.saturating_add(1);
+        }
+
+        let initial_content = format!("# {requested_stem}\n\n");
+        let content_bytes = initial_content.as_bytes();
+        Self::write_bytes_atomic(&parent_dir, &target, content_bytes)?;
+        self.fingerprints
+            .record_write(target.clone(), Some(content_bytes));
+
+        if !after_file_name.trim().is_empty() {
+            self.insert_after_in_folder_manifest(&parent_dir, after_file_name, &file_name)?;
+        }
+
+        let inner_created_rel = to_rel_posix_path(&state.canon_root, &target)
+            .ok_or_else(|| AppError::invalid_path("Created sheet escaped workspace root"))?;
+        self.upsert_sheet_in_root(&state, &target);
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let created_rel_path = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_created_rel)
+        } else {
+            inner_created_rel
+        };
 
         Ok(CreateSheetResult {
             snapshot,
@@ -274,18 +919,20 @@ impl WorkspaceService {
         rel_path: &str,
         new_name: &str,
     ) -> Result<RenameItemResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Cannot rename workspace root"));
         }
 
         let valid_name = validate_single_segment_name(new_name)?;
-        let source = resolve_contained_path(&root, rel_path)?;
+        let source = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !source.exists() {
             return Err(AppError::not_found(format!("Item not found: '{rel_path}'")));
         }
+
+        let was_dir = source.is_dir();
+        let old_rel_path = to_rel_posix_path(&state.canon_root, &source)
+            .ok_or_else(|| AppError::invalid_path("Item escaped workspace root"))?;
 
         let final_name = if source.is_file() && is_markdown_file(&source) {
             let lower = valid_name.to_ascii_lowercase();
@@ -304,9 +951,14 @@ impl WorkspaceService {
         let target = parent.join(&final_name);
 
         if target == source {
-            let new_rel_path = to_rel_posix_path(&root, &target)
+            let inner_new_rel = to_rel_posix_path(&state.canon_root, &target)
                 .ok_or_else(|| AppError::invalid_path("Item escaped workspace root"))?;
-            let snapshot = self.open_workspace(&root)?;
+            let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+            let new_rel_path = if scoped {
+                format_scoped_rel_path(&state.root_id, &inner_new_rel)
+            } else {
+                inner_new_rel
+            };
             return Ok(RenameItemResult {
                 snapshot,
                 new_rel_path,
@@ -345,9 +997,22 @@ impl WorkspaceService {
         self.fingerprints
             .record_write(target.clone(), file_bytes.as_deref());
 
-        let new_rel_path = to_rel_posix_path(&root, &target)
+        let inner_new_rel = to_rel_posix_path(&state.canon_root, &target)
             .ok_or_else(|| AppError::invalid_path("Renamed item escaped workspace root"))?;
-        let snapshot = self.open_workspace(&root)?;
+        if was_dir {
+            state.rename_prefix_in_index(&old_rel_path, &inner_new_rel);
+        } else {
+            state.sheets_index.remove(&old_rel_path);
+            if is_markdown_file(&target) {
+                self.upsert_sheet_in_root(&state, &target);
+            }
+        }
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let new_rel_path = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_new_rel)
+        } else {
+            inner_new_rel
+        };
 
         Ok(RenameItemResult {
             snapshot,
@@ -356,35 +1021,34 @@ impl WorkspaceService {
     }
 
     pub fn trash_item(&self, rel_path: &str) -> Result<WorkspaceSnapshot, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Cannot trash workspace root"));
         }
 
-        let target = resolve_contained_path(&root, rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() {
             return Err(AppError::not_found(format!("Item not found: '{rel_path}'")));
         }
+        let norm_rel = to_rel_posix_path(&state.canon_root, &target)
+            .ok_or_else(|| AppError::invalid_path("Item escaped workspace root"))?;
 
         self.trash_provider.move_to_trash(&target).map_err(|err| {
             AppError::trash_failed(format!("Trash failed for '{rel_path}': {err}"))
         })?;
 
         self.fingerprints.record_write(target, None);
-        self.open_workspace(&root)
+        state.remove_prefix_from_index(&norm_rel);
+        self.build_snapshot_from_root(&state, scoped)
     }
 
     pub fn read_sheet_preview(&self, rel_path: &str) -> Result<SheetPreview, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Sheet path cannot be empty"));
         }
 
-        let target = resolve_contained_path(&root, rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -417,7 +1081,7 @@ impl WorkspaceService {
         let file_name = target
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or(rel_path)
+            .unwrap_or(&inner_rel)
             .to_string();
         let stem = target
             .file_stem()
@@ -425,26 +1089,30 @@ impl WorkspaceService {
             .unwrap_or(&file_name);
         let parsed = parse_markdown_document(&raw_text, stem);
 
-        let norm_rel = to_rel_posix_path(&root, &target)
+        let norm_rel = to_rel_posix_path(&state.canon_root, &target)
             .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
         let folder_rel_path = norm_rel
             .rsplit_once('/')
             .map(|(dir, _)| dir.to_string())
             .unwrap_or_default();
 
-        let summary = SheetSummary {
-            rel_path: norm_rel,
-            folder_rel_path,
-            file_name,
-            title: parsed.title,
-            excerpt: parsed.excerpt,
-            word_count: parsed.word_count,
-            char_count: parsed.char_count,
-            modified_ms: modified_ms_from_meta(&meta),
-            metadata: parsed.metadata,
-            frontmatter_malformed: parsed.frontmatter_malformed,
-            is_cloud_placeholder: false,
-        };
+        let summary = Self::scope_summary(
+            &state.root_id,
+            SheetSummary {
+                rel_path: norm_rel,
+                folder_rel_path,
+                file_name,
+                title: parsed.title,
+                excerpt: parsed.excerpt,
+                word_count: parsed.word_count,
+                char_count: parsed.char_count,
+                modified_ms: modified_ms_from_meta(&meta),
+                metadata: parsed.metadata,
+                frontmatter_malformed: parsed.frontmatter_malformed,
+                is_cloud_placeholder: false,
+            },
+            scoped,
+        );
 
         Ok(SheetPreview {
             summary,
@@ -453,14 +1121,12 @@ impl WorkspaceService {
     }
 
     pub fn read_sheet(&self, rel_path: &str) -> Result<SheetDocument, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Sheet path cannot be empty"));
         }
 
-        let target = resolve_contained_path(&root, rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -494,7 +1160,7 @@ impl WorkspaceService {
         let file_name = target
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or(rel_path)
+            .unwrap_or(&inner_rel)
             .to_string();
         let stem = target
             .file_stem()
@@ -502,7 +1168,7 @@ impl WorkspaceService {
             .unwrap_or(&file_name);
         let parsed = parse_markdown_document(&raw_text, stem);
 
-        let norm_rel = to_rel_posix_path(&root, &target)
+        let norm_rel = to_rel_posix_path(&state.canon_root, &target)
             .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
         let folder_rel_path = norm_rel
             .rsplit_once('/')
@@ -510,19 +1176,23 @@ impl WorkspaceService {
             .unwrap_or_default();
 
         let read_only = parsed.frontmatter_malformed;
-        let summary = SheetSummary {
-            rel_path: norm_rel,
-            folder_rel_path,
-            file_name,
-            title: parsed.title,
-            excerpt: parsed.excerpt,
-            word_count: parsed.word_count,
-            char_count: parsed.char_count,
-            modified_ms: modified_ms_from_meta(&meta),
-            metadata: parsed.metadata,
-            frontmatter_malformed: parsed.frontmatter_malformed,
-            is_cloud_placeholder: false,
-        };
+        let summary = Self::scope_summary(
+            &state.root_id,
+            SheetSummary {
+                rel_path: norm_rel,
+                folder_rel_path,
+                file_name,
+                title: parsed.title,
+                excerpt: parsed.excerpt,
+                word_count: parsed.word_count,
+                char_count: parsed.char_count,
+                modified_ms: modified_ms_from_meta(&meta),
+                metadata: parsed.metadata,
+                frontmatter_malformed: parsed.frontmatter_malformed,
+                is_cloud_placeholder: false,
+            },
+            scoped,
+        );
 
         Ok(SheetDocument {
             summary,
@@ -538,14 +1208,12 @@ impl WorkspaceService {
         body_markdown: &str,
         expected_hash: &str,
     ) -> Result<SheetSaveResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Sheet path cannot be empty"));
         }
 
-        let target = resolve_contained_path(&root, rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -579,7 +1247,7 @@ impl WorkspaceService {
         let file_name = target
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or(rel_path)
+            .unwrap_or(&inner_rel)
             .to_string();
         let stem = target
             .file_stem()
@@ -603,6 +1271,7 @@ impl WorkspaceService {
 
         let mut outcome = SheetSaveOutcome::Saved;
         let mut conflict_rel_path: Option<String> = None;
+        let mut conflict_target_path: Option<PathBuf> = None;
 
         if !expected_hash.is_empty() && actual_hash != expected_hash && final_bytes != disk_bytes {
             let stamp = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
@@ -616,38 +1285,43 @@ impl WorkspaceService {
             Self::write_bytes_atomic(parent_dir, &candidate, &disk_bytes)?;
             self.fingerprints
                 .record_write(candidate.clone(), Some(&disk_bytes));
-            conflict_rel_path = to_rel_posix_path(&root, &candidate);
+            conflict_rel_path = to_rel_posix_path(&state.canon_root, &candidate).map(|p| {
+                if scoped {
+                    format_scoped_rel_path(&state.root_id, &p)
+                } else {
+                    p
+                }
+            });
+            conflict_target_path = Some(candidate);
             outcome = SheetSaveOutcome::ConflictResolved;
         }
 
         let prev_word_count = parsed_disk.word_count;
         if final_bytes != disk_bytes {
             // Take automatic daily snapshot of previous disk content before first edit of the day
-            let _ = maybe_take_daily_snapshot(&root, rel_path, &raw_text);
+            let _ = maybe_take_daily_snapshot(&state.canon_root, &inner_rel, &raw_text);
             Self::write_bytes_atomic(parent_dir, &target, final_bytes)?;
             self.fingerprints
                 .record_write(target.clone(), Some(final_bytes));
         }
 
         let new_hash = WriteFingerprintRegistry::hash_hex(final_bytes);
-        let snapshot = self.open_workspace(&root)?;
-        let norm_rel = to_rel_posix_path(&root, &target)
-            .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
-        let summary = snapshot
-            .sheets
-            .iter()
-            .find(|s| s.rel_path == norm_rel)
-            .cloned()
-            .ok_or_else(|| {
-                AppError::not_found(format!("Saved sheet missing from index: '{norm_rel}'"))
-            })?;
+        if let Some(ref conflict_path) = conflict_target_path {
+            self.upsert_sheet_in_root(&state, conflict_path);
+        }
+        let summary_raw = self.upsert_sheet_in_root(&state, &target).ok_or_else(|| {
+            AppError::not_found(format!("Saved sheet missing from index: '{rel_path}'"))
+        })?;
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
 
         if final_bytes != disk_bytes {
-            let delta = summary.word_count as i32 - prev_word_count as i32;
+            let delta = summary_raw.word_count as i32 - prev_word_count as i32;
             if delta != 0 {
-                let _ = record_net_word_delta(&root, delta);
+                let _ = record_net_word_delta(&state.canon_root, delta);
             }
         }
+
+        let summary = Self::scope_summary(&state.root_id, summary_raw, scoped);
 
         Ok(SheetSaveResult {
             outcome,
@@ -663,10 +1337,8 @@ impl WorkspaceService {
         folder_rel_path: &str,
         ordered_names: Vec<String>,
     ) -> Result<WorkspaceSnapshot, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let folder_dir = resolve_contained_path(&root, folder_rel_path)?;
+        let (state, inner_folder, scoped) = self.resolve_root_and_inner(folder_rel_path)?;
+        let folder_dir = resolve_contained_path(&state.canon_root, &inner_folder)?;
         if !folder_dir.exists() || !folder_dir.is_dir() {
             return Err(AppError::not_found(format!(
                 "Folder not found: '{folder_rel_path}'"
@@ -685,7 +1357,7 @@ impl WorkspaceService {
         self.fingerprints
             .record_write(folder_dir.join(".order.json"), Some(&bytes));
 
-        self.open_workspace(&root)
+        self.build_snapshot_from_root(&state, scoped)
     }
 
     pub fn move_sheet(
@@ -693,27 +1365,35 @@ impl WorkspaceService {
         source_rel_path: &str,
         target_folder_rel_path: &str,
     ) -> Result<MoveItemResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if source_rel_path.trim().is_empty() {
+        let (src_state, src_inner, src_scoped) = self.resolve_root_and_inner(source_rel_path)?;
+        let (dst_state, dst_inner, dst_scoped) =
+            self.resolve_root_and_inner(target_folder_rel_path)?;
+        if src_state.root_id != dst_state.root_id {
+            return Err(AppError::invalid_path(
+                "Cannot move items across different mounted folders",
+            ));
+        }
+        let scoped = src_scoped || dst_scoped;
+        if src_inner.trim().is_empty() {
             return Err(AppError::invalid_path("Source sheet path cannot be empty"));
         }
 
-        let source = resolve_contained_path(&root, source_rel_path)?;
+        let source = resolve_contained_path(&src_state.canon_root, &src_inner)?;
         if !source.exists() || !source.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{source_rel_path}'"
             )));
         }
 
-        let target_dir = resolve_contained_path(&root, target_folder_rel_path)?;
+        let target_dir = resolve_contained_path(&src_state.canon_root, &dst_inner)?;
         if !target_dir.exists() || !target_dir.is_dir() {
             return Err(AppError::not_found(format!(
                 "Target folder not found: '{target_folder_rel_path}'"
             )));
         }
 
+        let old_rel = to_rel_posix_path(&src_state.canon_root, &source)
+            .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
         let source_parent = source
             .parent()
             .ok_or_else(|| AppError::invalid_path("Cannot resolve parent directory"))?;
@@ -724,12 +1404,15 @@ impl WorkspaceService {
             .to_string();
 
         if source_parent == target_dir {
-            let norm_rel = to_rel_posix_path(&root, &source)
-                .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
-            let snapshot = self.open_workspace(&root)?;
+            let snapshot = self.build_snapshot_from_root(&src_state, scoped)?;
+            let new_rel_path = if scoped {
+                format_scoped_rel_path(&src_state.root_id, &old_rel)
+            } else {
+                old_rel
+            };
             return Ok(MoveItemResult {
                 snapshot,
-                new_rel_path: norm_rel,
+                new_rel_path,
                 renamed_on_collision: false,
             });
         }
@@ -775,9 +1458,21 @@ impl WorkspaceService {
                 .record_write(target_dir.join(".order.json"), Some(&dst_order_bytes));
         }
 
-        let new_rel_path = to_rel_posix_path(&root, &dest_path)
+        src_state.sheets_index.remove(&old_rel);
+        let target_folder_norm =
+            to_rel_posix_path(&src_state.canon_root, &target_dir).unwrap_or_default();
+        if src_state.is_folder_loaded(&target_folder_norm) && is_markdown_file(&dest_path) {
+            self.upsert_sheet_in_root(&src_state, &dest_path);
+        }
+
+        let inner_new_rel = to_rel_posix_path(&src_state.canon_root, &dest_path)
             .ok_or_else(|| AppError::invalid_path("Moved sheet escaped workspace root"))?;
-        let snapshot = self.open_workspace(&root)?;
+        let snapshot = self.build_snapshot_from_root(&src_state, scoped)?;
+        let new_rel_path = if scoped {
+            format_scoped_rel_path(&src_state.root_id, &inner_new_rel)
+        } else {
+            inner_new_rel
+        };
 
         Ok(MoveItemResult {
             snapshot,
@@ -790,15 +1485,27 @@ impl WorkspaceService {
         &self,
         query: &SmartFilterQuery,
     ) -> Result<Vec<SheetSummary>, AppError> {
-        if self.active_root().is_none() {
+        let roots: Vec<Arc<MountedRootState>> = self
+            .mounted_roots
+            .read()
+            .map(|g| g.iter().cloned().collect())
+            .unwrap_or_default();
+        if roots.is_empty() {
             return Err(AppError::not_found("No active workspace opened"));
         }
-        let all_sheets: Vec<SheetSummary> = self
-            .sheets_index
-            .iter()
-            .map(|entry| entry.value().clone())
-            .collect();
-        let mut matched = evaluate_filter(&all_sheets, query, now_ms());
+
+        let mut matched = Vec::new();
+        for state in &roots {
+            let scoped = state.is_scoped();
+            let root_sheets: Vec<SheetSummary> = state
+                .sheets_index
+                .iter()
+                .map(|entry| entry.value().clone())
+                .collect();
+            for summary in evaluate_filter(&root_sheets, query, now_ms()) {
+                matched.push(Self::scope_summary(&state.root_id, summary, scoped));
+            }
+        }
         matched.sort_by(|a, b| natural_cmp(&a.rel_path, &b.rel_path));
         Ok(matched)
     }
@@ -821,10 +1528,28 @@ impl WorkspaceService {
     }
 
     pub fn get_sort_rules(&self) -> Result<WorkspaceSortRules, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        Ok(load_sort_rules(&root))
+        let roots: Vec<Arc<MountedRootState>> = self
+            .mounted_roots
+            .read()
+            .map(|g| g.iter().cloned().collect())
+            .unwrap_or_default();
+        if roots.is_empty() {
+            return Err(AppError::not_found("No active workspace opened"));
+        }
+        let mut merged = HashMap::new();
+        for state in &roots {
+            let scoped = state.is_scoped();
+            let loaded = load_sort_rules(&state.canon_root);
+            for (folder_key, rule) in loaded.rules {
+                let key = if scoped {
+                    format_scoped_rel_path(&state.root_id, &folder_key)
+                } else {
+                    folder_key
+                };
+                merged.insert(key, rule);
+            }
+        }
+        Ok(WorkspaceSortRules { rules: merged })
     }
 
     pub fn set_sort_rule(
@@ -832,13 +1557,12 @@ impl WorkspaceService {
         folder_rel_path: &str,
         rule: SortRuleKind,
     ) -> Result<WorkspaceSortRules, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if !folder_rel_path.trim().is_empty() {
-            let _ = resolve_contained_path(&root, folder_rel_path)?;
+        let (state, inner_folder, _scoped) = self.resolve_root_and_inner(folder_rel_path)?;
+        if !inner_folder.trim().is_empty() {
+            let _ = resolve_contained_path(&state.canon_root, &inner_folder)?;
         }
-        persist_sort_rule(&root, folder_rel_path, rule)
+        persist_sort_rule(&state.canon_root, &inner_folder, rule)?;
+        self.get_sort_rules()
     }
 
     pub fn read_sheets_batch(&self, rel_paths: &[String]) -> Result<Vec<BatchSheetItem>, AppError> {
@@ -897,16 +1621,14 @@ impl WorkspaceService {
         markdown_after: &str,
         expected_hash: &str,
     ) -> Result<SplitSheetResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
         if markdown_before.trim().is_empty() || markdown_after.trim().is_empty() {
             return Err(AppError::invalid_path(
                 "Cannot split sheet when either half is empty",
             ));
         }
 
-        let source = resolve_contained_path(&root, rel_path)?;
+        let source = resolve_contained_path(&state.canon_root, &inner_rel)?;
         let parent_dir = source
             .parent()
             .ok_or_else(|| AppError::invalid_path("Sheet has no parent directory"))?;
@@ -956,10 +1678,16 @@ impl WorkspaceService {
         self.fingerprints
             .record_write(parent_dir.join(".order.json"), Some(&order_bytes));
 
-        let new_rel_path = to_rel_posix_path(&root, &new_path)
+        let inner_new_rel = to_rel_posix_path(&state.canon_root, &new_path)
             .ok_or_else(|| AppError::invalid_path("Split sheet escaped workspace root"))?;
-        let snapshot = self.open_workspace(&root)?;
-        let new_sheet_document = self.read_sheet(&new_rel_path)?;
+        self.upsert_sheet_in_root(&state, &new_path);
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let new_sheet_rel = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_new_rel)
+        } else {
+            inner_new_rel
+        };
+        let new_sheet_document = self.read_sheet(&new_sheet_rel)?;
 
         Ok(SplitSheetResult {
             snapshot,
@@ -973,13 +1701,11 @@ impl WorkspaceService {
         rel_path: &str,
         patch: &SheetMetaPatch,
     ) -> Result<UpdateMetaResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if rel_path.trim().is_empty() {
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        if inner_rel.trim().is_empty() {
             return Err(AppError::invalid_path("Sheet path cannot be empty"));
         }
-        let target = resolve_contained_path(&root, rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -1014,17 +1740,11 @@ impl WorkspaceService {
         }
 
         let new_hash = WriteFingerprintRegistry::hash_hex(updated_bytes);
-        let snapshot = self.open_workspace(&root)?;
-        let norm_rel = to_rel_posix_path(&root, &target)
-            .ok_or_else(|| AppError::invalid_path("Sheet escaped workspace root"))?;
-        let summary = snapshot
-            .sheets
-            .iter()
-            .find(|s| s.rel_path == norm_rel)
-            .cloned()
-            .ok_or_else(|| {
-                AppError::not_found(format!("Updated sheet missing from index: '{norm_rel}'"))
-            })?;
+        let summary_raw = self.upsert_sheet_in_root(&state, &target).ok_or_else(|| {
+            AppError::not_found(format!("Updated sheet missing from index: '{rel_path}'"))
+        })?;
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let summary = Self::scope_summary(&state.root_id, summary_raw, scoped);
 
         Ok(UpdateMetaResult {
             snapshot,
@@ -1041,27 +1761,21 @@ impl WorkspaceService {
     }
 
     pub fn get_sheet_notes(&self, rel_path: &str) -> Result<String, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let _ = resolve_contained_path(&root, rel_path)?;
-        Ok(get_sheet_notes(&root, rel_path))
+        let (state, inner_rel, _) = self.resolve_root_and_inner(rel_path)?;
+        let _ = resolve_contained_path(&state.canon_root, &inner_rel)?;
+        Ok(get_sheet_notes(&state.canon_root, &inner_rel))
     }
 
     pub fn save_sheet_notes(&self, rel_path: &str, notes: &str) -> Result<String, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let _ = resolve_contained_path(&root, rel_path)?;
-        save_sheet_notes(&root, rel_path, notes)
+        let (state, inner_rel, _) = self.resolve_root_and_inner(rel_path)?;
+        let _ = resolve_contained_path(&state.canon_root, &inner_rel)?;
+        save_sheet_notes(&state.canon_root, &inner_rel, notes)
     }
 
     pub fn list_snapshots(&self, rel_path: &str) -> Result<Vec<SnapshotEntry>, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let _ = resolve_contained_path(&root, rel_path)?;
-        Ok(list_snapshots(&root, rel_path))
+        let (state, inner_rel, _) = self.resolve_root_and_inner(rel_path)?;
+        let _ = resolve_contained_path(&state.canon_root, &inner_rel)?;
+        Ok(list_snapshots(&state.canon_root, &inner_rel))
     }
 
     pub fn take_snapshot(
@@ -1070,10 +1784,8 @@ impl WorkspaceService {
         kind: SnapshotKind,
         label: Option<String>,
     ) -> Result<SnapshotEntry, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let target = resolve_contained_path(&root, rel_path)?;
+        let (state, inner_rel, _) = self.resolve_root_and_inner(rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -1089,7 +1801,7 @@ impl WorkspaceService {
         let bytes = fs::read(&target)
             .map_err(|e| AppError::internal(format!("Failed reading sheet '{rel_path}': {e}")))?;
         let raw_text = String::from_utf8_lossy(&bytes);
-        take_snapshot(&root, rel_path, &raw_text, kind, label)
+        take_snapshot(&state.canon_root, &inner_rel, &raw_text, kind, label)
     }
 
     pub fn diff_snapshot(
@@ -1097,10 +1809,8 @@ impl WorkspaceService {
         rel_path: &str,
         snapshot_id: &str,
     ) -> Result<SnapshotDiffResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let target = resolve_contained_path(&root, rel_path)?;
+        let (state, inner_rel, _) = self.resolve_root_and_inner(rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -1116,7 +1826,7 @@ impl WorkspaceService {
         let bytes = fs::read(&target)
             .map_err(|e| AppError::internal(format!("Failed reading sheet '{rel_path}': {e}")))?;
         let current_text = String::from_utf8_lossy(&bytes);
-        compute_snapshot_diff(&root, rel_path, snapshot_id, &current_text)
+        compute_snapshot_diff(&state.canon_root, &inner_rel, snapshot_id, &current_text)
     }
 
     pub fn restore_snapshot(
@@ -1124,10 +1834,8 @@ impl WorkspaceService {
         rel_path: &str,
         snapshot_id: &str,
     ) -> Result<RestoreSnapshotResult, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        let target = resolve_contained_path(&root, rel_path)?;
+        let (state, inner_rel, scoped) = self.resolve_root_and_inner(rel_path)?;
+        let target = resolve_contained_path(&state.canon_root, &inner_rel)?;
         if !target.exists() || !target.is_file() {
             return Err(AppError::not_found(format!(
                 "Sheet not found: '{rel_path}'"
@@ -1144,12 +1852,12 @@ impl WorkspaceService {
         let current_bytes = fs::read(&target)
             .map_err(|e| AppError::internal(format!("Failed reading sheet '{rel_path}': {e}")))?;
         let current_text = String::from_utf8_lossy(&current_bytes);
-        let restored_text = read_snapshot_text(&root, rel_path, snapshot_id)?;
+        let restored_text = read_snapshot_text(&state.canon_root, &inner_rel, snapshot_id)?;
 
         // Safety backup before restoring
         let backup_snapshot = take_snapshot(
-            &root,
-            rel_path,
+            &state.canon_root,
+            &inner_rel,
             &current_text,
             SnapshotKind::PreRestore,
             Some("Pre-restore backup".to_string()),
@@ -1162,8 +1870,14 @@ impl WorkspaceService {
         self.fingerprints
             .record_write(target.clone(), Some(restored_text.as_bytes()));
 
-        let snapshot = self.open_workspace(&root)?;
-        let document = self.read_sheet(rel_path)?;
+        self.upsert_sheet_in_root(&state, &target);
+        let snapshot = self.build_snapshot_from_root(&state, scoped)?;
+        let doc_rel = if scoped {
+            format_scoped_rel_path(&state.root_id, &inner_rel)
+        } else {
+            inner_rel
+        };
+        let document = self.read_sheet(&doc_rel)?;
 
         Ok(RestoreSnapshotResult {
             snapshot,
@@ -1184,13 +1898,11 @@ impl WorkspaceService {
         source_rel_path: &str,
         markdown: &str,
     ) -> Result<DarlingEntry, AppError> {
-        let root = self
-            .active_root()
-            .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-        if !source_rel_path.trim().is_empty() {
-            let _ = resolve_contained_path(&root, source_rel_path)?;
+        let (state, inner_source, _) = self.resolve_root_and_inner(source_rel_path)?;
+        if !inner_source.trim().is_empty() {
+            let _ = resolve_contained_path(&state.canon_root, &inner_source)?;
         }
-        stash_darling(&root, source_rel_path, markdown)
+        stash_darling(&state.canon_root, &inner_source, markdown)
     }
 
     pub fn delete_darling(&self, id: &str) -> Result<DarlingsPayload, AppError> {
@@ -1227,7 +1939,168 @@ impl WorkspaceService {
         Ok(())
     }
 
-    fn scan_root(&self, canon_root: &Path) -> Result<WorkspaceSnapshot, AppError> {
+    fn upsert_sheet_in_root(
+        &self,
+        state: &MountedRootState,
+        target: &Path,
+    ) -> Option<SheetSummary> {
+        let rel_path = to_rel_posix_path(&state.canon_root, target)?;
+        let folder_rel_path = rel_path
+            .rsplit_once('/')
+            .map(|(dir, _)| dir)
+            .unwrap_or("")
+            .to_string();
+        let file_name = target.file_name().and_then(|n| n.to_str())?.to_string();
+        let summary =
+            self.build_sheet_summary(&state.canon_root, &folder_rel_path, &file_name, target)?;
+        state
+            .sheets_index
+            .insert(summary.rel_path.clone(), summary.clone());
+        Some(summary)
+    }
+
+    fn reload_direct_folder_entries_in_root(
+        &self,
+        state: &MountedRootState,
+        folder_rel_path: &str,
+    ) -> Result<(), AppError> {
+        let dir = resolve_contained_path(&state.canon_root, folder_rel_path)?;
+        if !dir.is_dir() {
+            state.remove_prefix_from_index(folder_rel_path);
+            return Ok(());
+        }
+        let read_dir = fs::read_dir(&dir).map_err(|e| {
+            AppError::internal(format!("Failed reading directory '{}': {e}", dir.display()))
+        })?;
+
+        let mut seen = HashSet::new();
+        for entry_res in read_dir {
+            let Ok(entry) = entry_res else {
+                continue;
+            };
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_symlink() || !ft.is_file() {
+                continue;
+            }
+            let path = entry.path();
+            if is_markdown_file(&path) {
+                if let Some(summary) = self.upsert_sheet_in_root(state, &path) {
+                    seen.insert(summary.rel_path);
+                }
+            }
+        }
+        state
+            .sheets_index
+            .retain(|k, v| v.folder_rel_path != folder_rel_path || seen.contains(k));
+        Ok(())
+    }
+
+    fn build_snapshot_from_root(
+        &self,
+        state: &MountedRootState,
+        scoped: bool,
+    ) -> Result<WorkspaceSnapshot, AppError> {
+        let mut all_sheets = Vec::new();
+        let tree = self.walk_indexed_directory_in_root(
+            state,
+            &state.canon_root,
+            &state.root_name,
+            &mut all_sheets,
+        )?;
+
+        Ok(Self::scope_snapshot(
+            &state.root_id,
+            WorkspaceSnapshot {
+                root_path: state.root_path.clone(),
+                root_name: state.root_name.clone(),
+                tree,
+                sheets: all_sheets,
+            },
+            scoped,
+        ))
+    }
+
+    fn walk_indexed_directory_in_root(
+        &self,
+        state: &MountedRootState,
+        dir: &Path,
+        dir_name: &str,
+        all_sheets: &mut Vec<SheetSummary>,
+    ) -> Result<FolderNode, AppError> {
+        let rel_path = to_rel_posix_path(&state.canon_root, dir).unwrap_or_default();
+        let read_dir = fs::read_dir(dir).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                AppError::permission_denied(format!(
+                    "Cannot read directory '{}': {e}",
+                    dir.display()
+                ))
+            } else {
+                AppError::internal(format!("Failed reading directory '{}': {e}", dir.display()))
+            }
+        })?;
+
+        let mut subdirs: Vec<(String, PathBuf)> = Vec::new();
+        let mut md_files: Vec<(String, PathBuf)> = Vec::new();
+
+        for entry_res in read_dir {
+            let Ok(entry) = entry_res else {
+                continue;
+            };
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_symlink() {
+                continue;
+            }
+            let file_name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+
+            if ft.is_dir() {
+                if !should_ignore_dir_name(&file_name) {
+                    subdirs.push((file_name, path));
+                }
+            } else if ft.is_file() && is_markdown_file(&path) {
+                md_files.push((file_name, path));
+            }
+        }
+
+        sort_entries_for_dir(dir, &mut subdirs, |(name, _)| name.as_str());
+        sort_entries_for_dir(dir, &mut md_files, |(name, _)| name.as_str());
+
+        let sheet_count = md_files.len() as u32;
+        for (_, file_path) in md_files {
+            if let Some(sheet_rel) = to_rel_posix_path(&state.canon_root, &file_path) {
+                if let Some(cached) = state.sheets_index.get(&sheet_rel) {
+                    all_sheets.push(cached.value().clone());
+                }
+            }
+        }
+
+        let mut children = Vec::with_capacity(subdirs.len());
+        let mut total_sheet_count = sheet_count;
+
+        for (sub_name, sub_path) in subdirs {
+            if let Ok(child_node) =
+                self.walk_indexed_directory_in_root(state, &sub_path, &sub_name, all_sheets)
+            {
+                total_sheet_count = total_sheet_count.saturating_add(child_node.total_sheet_count);
+                children.push(child_node);
+            }
+        }
+
+        Ok(FolderNode {
+            loaded: state.is_folder_loaded(&rel_path),
+            rel_path,
+            name: dir_name.to_string(),
+            children,
+            sheet_count,
+            total_sheet_count,
+        })
+    }
+
+    fn scan_root_light(&self, canon_root: &Path) -> Result<WorkspaceSnapshot, AppError> {
         let root_display = clean_display_path(canon_root);
         let root_name = canon_root
             .file_name()
@@ -1237,7 +2110,8 @@ impl WorkspaceService {
             .unwrap_or_else(|| root_display.clone());
 
         let mut all_sheets = Vec::new();
-        let tree = self.scan_directory(canon_root, canon_root, &root_name, &mut all_sheets)?;
+        let tree =
+            self.scan_directory_light(canon_root, canon_root, &root_name, &mut all_sheets)?;
 
         Ok(WorkspaceSnapshot {
             root_path: root_display,
@@ -1247,14 +2121,15 @@ impl WorkspaceService {
         })
     }
 
-    fn scan_directory(
+    fn scan_directory_light(
         &self,
         root: &Path,
         dir: &Path,
         dir_name: &str,
-        all_sheets: &mut Vec<SheetSummary>,
+        root_sheets: &mut Vec<SheetSummary>,
     ) -> Result<FolderNode, AppError> {
         let rel_path = to_rel_posix_path(root, dir).unwrap_or_default();
+        let is_root = rel_path.is_empty();
         let read_dir = fs::read_dir(dir).map_err(|e| {
             if e.kind() == std::io::ErrorKind::PermissionDenied {
                 AppError::permission_denied(format!(
@@ -1293,24 +2168,28 @@ impl WorkspaceService {
         }
 
         sort_entries_for_dir(dir, &mut subdirs, |(name, _)| name.as_str());
-        sort_entries_for_dir(dir, &mut md_files, |(name, _)| name.as_str());
+        let sheet_count = md_files.len() as u32;
 
-        let mut local_sheets = Vec::with_capacity(md_files.len());
-        for (file_name, file_path) in md_files {
-            if let Some(summary) = self.build_sheet_summary(root, &rel_path, &file_name, &file_path)
-            {
-                local_sheets.push(summary);
+        // Parse .md bodies ONLY for the workspace root on initial open;
+        // nested child folders keep counts light until load_folder() is invoked.
+        if is_root && !md_files.is_empty() {
+            sort_entries_for_dir(dir, &mut md_files, |(name, _)| name.as_str());
+            for (file_name, file_path) in md_files {
+                if let Some(summary) =
+                    self.build_sheet_summary(root, &rel_path, &file_name, &file_path)
+                {
+                    root_sheets.push(summary);
+                }
             }
         }
-
-        let sheet_count = local_sheets.len() as u32;
-        all_sheets.extend(local_sheets);
 
         let mut children = Vec::with_capacity(subdirs.len());
         let mut total_sheet_count = sheet_count;
 
         for (sub_name, sub_path) in subdirs {
-            if let Ok(child_node) = self.scan_directory(root, &sub_path, &sub_name, all_sheets) {
+            if let Ok(child_node) =
+                self.scan_directory_light(root, &sub_path, &sub_name, root_sheets)
+            {
                 total_sheet_count = total_sheet_count.saturating_add(child_node.total_sheet_count);
                 children.push(child_node);
             }
@@ -1322,6 +2201,7 @@ impl WorkspaceService {
             children,
             sheet_count,
             total_sheet_count,
+            loaded: is_root,
         })
     }
 
@@ -1403,14 +2283,22 @@ mod tests {
             .open_workspace(dir.path())
             .expect("open_workspace must succeed");
 
-        // Assertion 1: Full nested tree and sheets indexed
+        // Assertion 1: Full nested tree counted lightly on open; child folders load on demand
         assert_eq!(snap.tree.children.len(), 1);
         assert_eq!(snap.tree.children[0].name, "Acto 1");
         assert_eq!(snap.tree.children[0].total_sheet_count, 1);
+        assert!(!snap.tree.children[0].loaded);
         assert_eq!(snap.tree.children[0].children[0].name, "Escenas");
-        assert_eq!(snap.sheets.len(), 1);
-        assert_eq!(snap.sheets[0].rel_path, "Acto 1/Escenas/escena-1.md");
-        assert_eq!(snap.sheets[0].title, "Llegada");
+        assert!(!snap.tree.children[0].children[0].loaded);
+        assert!(snap.sheets.is_empty());
+
+        let loaded = service
+            .load_folder("Acto 1/Escenas", false)
+            .expect("load_folder must load nested child");
+        assert_eq!(loaded.sheets.len(), 1);
+        assert_eq!(loaded.sheets[0].rel_path, "Acto 1/Escenas/escena-1.md");
+        assert_eq!(loaded.sheets[0].title, "Llegada");
+        assert!(loaded.tree.children[0].children[0].loaded);
 
         // Assertion 2: Zero writes, zero hidden files created, original bytes & mtime untouched
         assert!(!dir.path().join(".order.json").exists());
@@ -1457,15 +2345,25 @@ mod tests {
         }
 
         let service = WorkspaceService::default();
-        let started = Instant::now();
+        let started_open = Instant::now();
         let snap = service
             .open_workspace(dir.path())
             .expect("open_workspace must succeed for 200 files");
-        let elapsed = started.elapsed();
+        let elapsed_open = started_open.elapsed();
 
-        assert_eq!(snap.sheets.len(), 200);
-        assert_eq!(service.indexed_sheet_count(), 200);
         assert_eq!(snap.tree.total_sheet_count, 200);
+        assert!(snap.sheets.is_empty());
+        assert!(elapsed_open.as_millis() < 150);
+
+        let started_load = Instant::now();
+        let full = service
+            .load_folder("", true)
+            .expect("load_folder recursive must index all 200 nested files");
+        let elapsed = started_load.elapsed();
+
+        assert_eq!(full.sheets.len(), 200);
+        assert_eq!(service.indexed_sheet_count(), 200);
+        assert_eq!(full.tree.total_sheet_count, 200);
         assert!(
             elapsed.as_millis() < 300,
             "200-file index took {}ms (budget < 300ms)",
@@ -2171,5 +3069,286 @@ mod tests {
         let recovered = service.list_darlings().expect("recover darlings");
         assert!(recovered.recovered_from_corruption);
         assert!(recovered.entries.is_empty());
+    }
+
+    #[test]
+    fn workspace_service_mutations_update_index_incrementally_without_rescanning_siblings() {
+        let dir = tempdir().expect("tempdir");
+        let sibling_dir = dir.path().join("Hermanos");
+        fs::create_dir(&sibling_dir).expect("mkdir");
+        fs::write(dir.path().join("activa.md"), "# Activa\n\nBase.\n").expect("activa");
+        fs::write(
+            sibling_dir.join("hermana.md"),
+            "# Título Original\n\nCuerpo.\n",
+        )
+        .expect("hermana");
+
+        let service = WorkspaceService::default();
+        service.open_workspace(dir.path()).expect("open");
+        let initial = service
+            .load_folder("Hermanos", false)
+            .expect("load Hermanos");
+        let sibling_initial_title = initial
+            .sheets
+            .iter()
+            .find(|s| s.rel_path == "Hermanos/hermana.md")
+            .map(|s| s.title.clone());
+        let doc = service.read_sheet("activa.md").expect("read activa");
+
+        // Tamper sibling file externally without watcher/refresh: an incremental save of activa.md
+        // must NOT re-scan and re-read sibling .md files.
+        fs::write(
+            sibling_dir.join("hermana.md"),
+            "# Título Cambiado Fuera\n\nModificado externamente.\n",
+        )
+        .expect("external sibling tamper");
+
+        let saved = service
+            .save_sheet(
+                "activa.md",
+                "# Activa Editada\n\nNuevo cuerpo.\n",
+                &doc.disk_hash,
+            )
+            .expect("save activa");
+        assert_eq!(saved.summary.title, "Activa Editada");
+
+        if let Some(title_before) = sibling_initial_title {
+            let after_sibling = saved
+                .snapshot
+                .sheets
+                .iter()
+                .find(|s| s.rel_path == "Hermanos/hermana.md")
+                .map(|s| s.title.clone());
+            assert_eq!(
+                after_sibling.as_deref(),
+                Some(title_before.as_str()),
+                "save_sheet must update only activa.md incrementally without re-reading Hermanos/hermana.md"
+            );
+        }
+    }
+
+    #[test]
+    fn workspace_open_scans_counts_lightly_and_loads_children_lazily_via_load_folder() {
+        let dir = tempdir().expect("tempdir");
+        fs::write(dir.path().join("raiz-1.md"), "# Raíz 1\n\nTexto.\n").expect("r1");
+        fs::write(dir.path().join("raiz-2.md"), "# Raíz 2\n\nTexto.\n").expect("r2");
+
+        let scriv = dir.path().join("Scrivener");
+        let p1 = scriv.join("Parte 1");
+        let p2 = scriv.join("Parte 2");
+        let empty = dir.path().join("Vacia");
+        fs::create_dir_all(&p1).expect("p1");
+        fs::create_dir_all(&p2).expect("p2");
+        fs::create_dir_all(&empty).expect("empty");
+
+        for i in 1..=6 {
+            fs::write(
+                scriv.join(format!("directa-{i}.md")),
+                format!("# Directa {i}\n\nTexto.\n"),
+            )
+            .expect("direct");
+        }
+        for i in 1..=18 {
+            fs::write(
+                p1.join(format!("p1-{i}.md")),
+                format!("# P1 {i}\n\nTexto.\n"),
+            )
+            .expect("p1 file");
+            fs::write(
+                p2.join(format!("p2-{i}.md")),
+                format!("# P2 {i}\n\nTexto.\n"),
+            )
+            .expect("p2 file");
+        }
+
+        let service = WorkspaceService::default();
+        let snap = service.open_workspace(dir.path()).expect("open");
+
+        assert_eq!(snap.tree.sheet_count, 2);
+        assert_eq!(snap.tree.total_sheet_count, 44);
+        assert_eq!(
+            snap.sheets.len(),
+            2,
+            "open_workspace must load ONLY root direct .md sheets lazily, not nested child folders"
+        );
+        let scriv_node = snap
+            .tree
+            .children
+            .iter()
+            .find(|c| c.rel_path == "Scrivener")
+            .expect("Scrivener node");
+        assert_eq!(scriv_node.sheet_count, 6);
+        assert_eq!(scriv_node.total_sheet_count, 42);
+        assert!(
+            !scriv_node.loaded,
+            "child FolderNode must report loaded: false before load_folder"
+        );
+
+        // Lazy load direct sheets only for Scrivener
+        let loaded_direct = service
+            .load_folder("Scrivener", false)
+            .expect("load_folder direct must succeed");
+        assert_eq!(loaded_direct.sheets.len(), 8);
+        let scriv_after_direct = loaded_direct
+            .tree
+            .children
+            .iter()
+            .find(|c| c.rel_path == "Scrivener")
+            .expect("Scrivener node");
+        assert!(scriv_after_direct.loaded);
+        assert!(!scriv_after_direct.children[0].loaded);
+
+        // Recursive load brings all 42 Scrivener sheets + 2 root sheets = 44
+        let loaded_recursive = service
+            .load_folder("Scrivener", true)
+            .expect("load_folder recursive must succeed");
+        assert_eq!(loaded_recursive.sheets.len(), 44);
+        let scriv_after_rec = loaded_recursive
+            .tree
+            .children
+            .iter()
+            .find(|c| c.rel_path == "Scrivener")
+            .expect("Scrivener node");
+        assert!(scriv_after_rec.children.iter().all(|c| c.loaded));
+    }
+
+    #[test]
+    fn workspace_service_mounts_multiple_roots_in_parallel_and_rejects_overlap() {
+        let dir_a = tempdir().expect("dir_a");
+        let dir_b = tempdir().expect("dir_b");
+        let sub_a = dir_a.path().join("Subcarpeta");
+        fs::create_dir(&sub_a).expect("mkdir sub_a");
+        fs::write(dir_a.path().join("uno.md"), "# Uno\n\nTexto A.\n").expect("write a");
+        fs::write(dir_b.path().join("dos.md"), "# Dos\n\nTexto B.\n").expect("write b");
+
+        let service = WorkspaceService::default();
+
+        let mount_a = service.mount_folder(dir_a.path()).expect("mount dir_a");
+        assert_eq!(mount_a.status, MountStatus::Mounted);
+        assert_eq!(mount_a.session.roots.len(), 1);
+
+        let mount_b = service.mount_folder(dir_b.path()).expect("mount dir_b");
+        assert_eq!(mount_b.status, MountStatus::Mounted);
+        assert_eq!(mount_b.session.roots.len(), 2);
+
+        let dup_a = service.mount_folder(dir_a.path()).expect("dup dir_a");
+        assert_eq!(dup_a.status, MountStatus::AlreadyMounted);
+        assert_eq!(dup_a.root_id, mount_a.root_id);
+        assert_eq!(service.list_mounted().roots.len(), 2);
+
+        let overlap_sub = service.mount_folder(&sub_a).expect("overlap sub_a");
+        assert_eq!(overlap_sub.status, MountStatus::OverlapsExisting);
+        assert_eq!(service.list_mounted().roots.len(), 2);
+
+        let after_unmount = service
+            .unmount_folder(&mount_a.root_id)
+            .expect("unmount dir_a");
+        assert_eq!(after_unmount.roots.len(), 1);
+        assert_eq!(after_unmount.roots[0].root_id, mount_b.root_id);
+    }
+
+    #[test]
+    fn workspace_service_isolates_homonymous_files_and_keeps_disk_yaml_prefix_free() {
+        let dir_a = tempdir().expect("dir_a");
+        let dir_b = tempdir().expect("dir_b");
+        let path_a = dir_a.path().join("inicio.md");
+        let path_b = dir_b.path().join("inicio.md");
+        fs::write(&path_a, "# Inicio Novela\n\nCapítulo de A.\n").expect("write a");
+        fs::write(&path_b, "# Inicio Ensayo\n\nNotas de B.\n").expect("write b");
+
+        let service = WorkspaceService::default();
+        let mount_a = service.mount_folder(dir_a.path()).expect("mount a");
+        let mount_b = service.mount_folder(dir_b.path()).expect("mount b");
+
+        let rel_a = format!("root::{}::inicio.md", mount_a.root_id);
+        let rel_b = format!("root::{}::inicio.md", mount_b.root_id);
+
+        let doc_a = service.read_sheet(&rel_a).expect("read a");
+        let doc_b = service.read_sheet(&rel_b).expect("read b");
+        assert_eq!(doc_a.summary.title, "Inicio Novela");
+        assert_eq!(doc_b.summary.title, "Inicio Ensayo");
+
+        service
+            .save_sheet(
+                &rel_a,
+                "# Inicio Novela Editado\n\nTexto nuevo en A.\n",
+                &doc_a.disk_hash,
+            )
+            .expect("save a");
+        service
+            .update_sheet_meta(
+                &rel_b,
+                &SheetMetaPatch {
+                    keywords: Some(vec!["ensayo".to_string()]),
+                    ..Default::default()
+                },
+            )
+            .expect("meta b");
+
+        let raw_a = fs::read_to_string(&path_a).expect("raw a");
+        let raw_b = fs::read_to_string(&path_b).expect("raw b");
+        assert!(raw_a.contains("Texto nuevo en A."));
+        assert!(raw_b.contains("Notas de B."));
+        assert!(raw_b.contains("ensayo"));
+        assert!(!raw_a.contains("root::"));
+        assert!(!raw_b.contains("root::"));
+    }
+
+    #[test]
+    fn workspace_service_duplicates_and_creates_sheet_after_updating_order_manifest() {
+        let dir = tempdir().expect("dir");
+        fs::write(dir.path().join("uno.md"), "# Uno\n\nTexto uno.\n").expect("write uno");
+        fs::write(dir.path().join("dos.md"), "# Dos\n\nTexto dos.\n").expect("write dos");
+        fs::write(
+            dir.path().join("rota.md"),
+            "---\nstatus: [malformed\n---\n# Rota\n",
+        )
+        .expect("write rota");
+
+        let service = WorkspaceService::default();
+        service.open_workspace(dir.path()).expect("open");
+        service
+            .set_folder_order(
+                "",
+                vec![
+                    "uno.md".to_string(),
+                    "dos.md".to_string(),
+                    "rota.md".to_string(),
+                ],
+            )
+            .expect("order");
+
+        // Duplicate uno.md -> inserted immediately after uno.md
+        let dup = service.duplicate_sheet("uno.md").expect("duplicate uno");
+        assert!(dup.created_rel_path.contains("uno"));
+        let names_after_dup: Vec<String> = dup
+            .snapshot
+            .sheets
+            .iter()
+            .map(|s| s.file_name.clone())
+            .collect();
+        assert_eq!(names_after_dup[0], "uno.md");
+        assert_eq!(names_after_dup[1], dup.created_rel_path);
+        assert_eq!(names_after_dup[2], "dos.md");
+
+        // Create sheet after uno.md -> inserted between uno.md and its copy
+        let created = service
+            .create_sheet_after("", "uno.md", "Intermedia")
+            .expect("create after");
+        assert_eq!(created.created_rel_path, "Intermedia.md");
+        let names_after_create: Vec<String> = created
+            .snapshot
+            .sheets
+            .iter()
+            .map(|s| s.file_name.clone())
+            .collect();
+        assert_eq!(names_after_create[0], "uno.md");
+        assert_eq!(names_after_create[1], "Intermedia.md");
+
+        // Malformed YAML cannot be duplicated
+        let err = service
+            .duplicate_sheet("rota.md")
+            .expect_err("malformed yaml must fail duplicate");
+        assert_eq!(err.code, "METADATA_YAML_INVALID");
     }
 }

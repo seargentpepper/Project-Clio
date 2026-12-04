@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clioBridge } from '../bridge/clioBridge';
+import { type AppError, clioBridge } from '../bridge/clioBridge';
+import { QuickExportPopover } from '../components/export/QuickExportPopover';
 import { AppShell } from '../components/shell/AppShell';
+import { setActiveLocale } from '../i18n';
 import { useAppStore } from '../store/appStore';
 import { useEditorStore } from '../store/editorStore';
 import { useExportStore } from '../store/exportStore';
@@ -150,6 +152,61 @@ describe('QuickExportPopover (Stage 5)', () => {
     fireEvent.click(screen.getByTestId('export-copy-btn'));
     await waitFor(() => {
       expect(clipboardWrite).toHaveBeenCalledWith('Clean manuscript');
+    });
+  });
+
+  it('export_store_surfaces_plain_string_ipc_errors_instead_of_infinite_loading', async () => {
+    vi.spyOn(clioBridge, 'renderExportPreview').mockResolvedValue({
+      status: 'error',
+      error: 'invalid type: string "academic_apa_7"' as unknown as AppError,
+    });
+
+    render(<AppShell />);
+    fireEvent.click(screen.getByTestId('titlebar-export-btn'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('export-error-banner')).toHaveTextContent(
+        'invalid type: string "academic_apa_7"',
+      );
+    });
+    expect(screen.queryByText('Generating preview…')).not.toBeInTheDocument();
+  });
+
+  it('quick_export_displays_clean_markdown_label_and_purpose_note', async () => {
+    vi.spyOn(clioBridge, 'renderExportPreview').mockResolvedValue({
+      status: 'ok',
+      data: {
+        preview_html: '<article><p>Clean md</p></article>',
+        copy_text: '# Title\n\nBody',
+        word_count: 10,
+        estimated_pages: 1,
+        warnings: [],
+      },
+    });
+
+    setActiveLocale('en');
+    useAppStore.setState({ locale: 'en' });
+    render(<QuickExportPopover />);
+
+    await act(async () => {
+      await useExportStore.getState().openExport();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('export-format-markdown')).toHaveTextContent('Clean Markdown');
+    });
+
+    act(() => {
+      setActiveLocale('es');
+      useAppStore.setState({ locale: 'es' });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('export-format-markdown')).toHaveTextContent('Markdown limpio');
+    });
+
+    fireEvent.click(screen.getByTestId('export-format-markdown'));
+    await waitFor(() => {
+      expect(screen.getByTestId('export-markdown-purpose-note')).toBeInTheDocument();
+      expect(screen.getByTestId('export-markdown-purpose-note')).toHaveTextContent(/Markdown/i);
     });
   });
 });

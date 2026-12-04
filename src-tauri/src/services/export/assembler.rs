@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::error::AppError;
 use crate::models::export::{ExportMetadata, ExportRequest};
 use crate::models::workspace::SheetMetadata;
+use crate::services::path_guard::parse_scoped_rel_path;
 use crate::services::workspace_service::WorkspaceService;
 
 #[derive(Debug, Clone)]
@@ -102,7 +103,10 @@ pub fn resolve_asset_path(
     {
         return None;
     }
-    let sheet_parent = Path::new(sheet_rel_path).parent().unwrap_or(Path::new(""));
+    let inner_rel = parse_scoped_rel_path(sheet_rel_path)
+        .map(|(_, inner)| inner)
+        .unwrap_or(sheet_rel_path);
+    let sheet_parent = Path::new(inner_rel).parent().unwrap_or(Path::new(""));
     let joined = workspace_root.join(sheet_parent).join(trimmed);
     let canon_root = std::fs::canonicalize(workspace_root).ok()?;
     let canon_target = std::fs::canonicalize(&joined).ok()?;

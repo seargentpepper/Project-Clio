@@ -1,12 +1,15 @@
 import { AlertCircle, AlertTriangle, CloudOff, Layers, Loader2, RefreshCw, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { formatNumber, t } from '../i18n';
+import { useAppStore } from '../store/appStore';
 import { useGlueStore } from '../store/glueStore';
 import { type GlueEditorHandle, GlueSheetEditor } from './GlueSheetEditor';
 import { registerSplitAtCursorHandler } from './splitAction';
 
 export const GlueEditorStack = memo(function GlueEditorStack() {
+  const locale = useAppStore((s) => s.locale);
   const title = useGlueStore((s) => s.title);
+  void locale;
   const loading = useGlueStore((s) => s.loading);
   const orderedPaths = useGlueStore((s) => s.orderedPaths);
   const itemsByPath = useGlueStore((s) => s.itemsByPath);
@@ -108,7 +111,7 @@ export const GlueEditorStack = memo(function GlueEditorStack() {
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] shrink-0"
         >
           <X className="w-3 h-3 stroke-[1.75]" />
-          <span>{t('Exit Glue')}</span>
+          <span>{t('Exit Continuous View')}</span>
         </button>
       </div>
 

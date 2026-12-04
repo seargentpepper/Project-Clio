@@ -11,6 +11,8 @@
 Documentos rectores del repositorio:
 - Arquitectura y visión actual del producto: [Clio.md](Clio.md)
 - Metodología obligatoria de desarrollo: [skills/Spec-Driven Development (SDD).md](skills/Spec-Driven%20Development%20(SDD).md)
+- Política obligatoria de compilación (solo GitHub): [skills/Build-and-Release-Policy.md](skills/Build-and-Release-Policy.md)
+- Política de ejecución autónoma en workspace: [skills/Autonomous-Workspace-Execution.md](skills/Autonomous-Workspace-Execution.md)
 - Principios innegociables: [docs/constitution.md](docs/constitution.md)
 - Reglas específicas del stack Tauri + Rust: [stacks/tauri.md](stacks/tauri.md)
 - Registro histórico del retiro de `neo/`: [docs/neo-retirement.md](docs/neo-retirement.md)
@@ -70,6 +72,7 @@ Antes de planificar o implementar cualquier tarea, el agente debe consultar y ma
 
 ## 5. Convenciones y límites operativos
 
+- **Prohibido compilar la aplicación final o instaladores localmente (`skills/Build-and-Release-Policy.md`):** Nunca ejecutar `npm run tauri build`, `tauri build`, `cargo build --release` ni generar `.exe`/`.msi`/`.dmg`/`.AppImage` para testing en esta o cualquier máquina local; todas las compilaciones finales las ejecuta manualmente el autor en **GitHub**.
 - **Prohibido alterar el comando de pruebas Rust:** Ejecutar pruebas de Rust **siempre** con `cargo test --manifest-path src-tauri/Cargo.toml` (sin `--lib`, `--workspace` ni filtros por nombre de test).
 - **Prohibido `unwrap()`, `expect()` o `panic!()` en comandos IPC de Rust.**
 - **Prohibido llamar `invoke()` fuera del cliente tipado `src/ipc/` (o `src/bridge/`).**

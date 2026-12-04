@@ -118,3 +118,21 @@ pub fn to_rel_posix_path(root: &Path, abs_path: &Path) -> Option<String> {
     }
     Some(parts.join("/"))
 }
+
+pub fn parse_scoped_rel_path(raw: &str) -> Option<(&str, &str)> {
+    let rest = raw.strip_prefix("root::")?;
+    let (root_id, inner) = rest.split_once("::")?;
+    if root_id.is_empty()
+        || root_id.contains('/')
+        || root_id.contains('\\')
+        || root_id.contains(':')
+    {
+        return None;
+    }
+    Some((root_id, inner.trim_start_matches('/')))
+}
+
+pub fn format_scoped_rel_path(root_id: &str, inner_rel: &str) -> String {
+    let clean_inner = inner_rel.trim_matches('/');
+    format!("root::{root_id}::{clean_inner}")
+}

@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, Check, CloudOff, FolderOpen, Loader2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, BookOpen, Check, CloudOff, FolderOpen, Loader2 } from 'lucide-react';
 import { lazy, memo, Suspense } from 'react';
 import type { PageWidth } from '../../bridge/clioBridge';
 import { GlueEditorStack } from '../../editor/GlueEditorStack';
@@ -60,18 +60,29 @@ export const EditorStage = memo(function EditorStage() {
               {t('Select a folder from your computer to begin writing')}
             </p>
           </div>
-          <button
-            type="button"
-            data-testid="open-folder-btn"
-            onClick={() => void pickAndOpenWorkspace()}
-            style={{
-              backgroundColor: 'var(--clio-accent)',
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] text-[13px] font-medium text-white hover:brightness-95 transition-all"
-          >
-            <FolderOpen className="w-4 h-4 stroke-[1.75]" />
-            <span>{t('Open Folder…')}</span>
-          </button>
+          <div className="flex items-center justify-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              data-testid="open-folder-btn"
+              onClick={() => void pickAndOpenWorkspace()}
+              style={{
+                backgroundColor: 'var(--clio-accent)',
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] text-[13px] font-medium text-white hover:brightness-95 transition-all"
+            >
+              <FolderOpen className="w-4 h-4 stroke-[1.75]" />
+              <span>{t('Open Folder…')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="empty-state-bookshelf-btn"
+              onClick={() => useAppStore.getState().setBookshelfOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] text-[13px] font-medium border border-[var(--border-hairline)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-all"
+            >
+              <BookOpen className="w-4 h-4 stroke-[1.75] text-[var(--clio-accent)]" />
+              <span>{t('Open Bookshelf')}</span>
+            </button>
+          </div>
         </div>
       </main>
     );

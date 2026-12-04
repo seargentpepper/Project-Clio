@@ -923,13 +923,13 @@ pub fn import_manuscript_files<F: FnMut(ImportProgressEvent)>(
     target_folder_rel_path: &str,
     mut on_progress: F,
 ) -> Result<ImportResult, AppError> {
-    let root = workspace
-        .active_root()
+    let (root, inner_folder) = workspace
+        .resolve_root_for_path(target_folder_rel_path)
         .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
-    let target_dir = if target_folder_rel_path.trim().is_empty() {
+    let target_dir = if inner_folder.trim().is_empty() {
         root.clone()
     } else {
-        resolve_contained_path(&root, target_folder_rel_path)?
+        resolve_contained_path(&root, &inner_folder)?
     };
     if !target_dir.is_dir() {
         return Err(AppError::not_found("Target folder does not exist"));

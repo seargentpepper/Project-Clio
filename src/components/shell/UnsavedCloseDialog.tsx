@@ -3,9 +3,12 @@ import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { clioBridge } from '../../bridge/clioBridge';
 import { t } from '../../i18n';
+import { useAppStore } from '../../store/appStore';
 import { useEditorStore } from '../../store/editorStore';
 
 export function UnsavedCloseDialog() {
+  const locale = useAppStore((s) => s.locale);
+  void locale;
   const open = useEditorStore((s) => s.closeConfirmOpen);
   const setOpen = useEditorStore((s) => s.setCloseConfirmOpen);
   const flushActiveSheet = useEditorStore((s) => s.flushActiveSheet);

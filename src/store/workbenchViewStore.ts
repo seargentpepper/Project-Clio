@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { clioBridge, type SheetSummary } from '../bridge/clioBridge';
 import { t } from '../i18n';
 import { AUTOSAVE_DEBOUNCE_MS, countWordsFast, type SaveStatus, useEditorStore } from './editorStore';
-import { useWorkspaceStore } from './workspaceStore';
+import { isPathInRoot, registerRootLifecycleHook, useWorkspaceStore } from './workspaceStore';
 
 export type SplitOrientation = 'vertical' | 'horizontal';
 
@@ -26,6 +26,7 @@ export interface WorkbenchViewState {
   closeSplitView: () => Promise<void>;
   setSplitOrientation: (orientation: SplitOrientation) => void;
   openSecondarySheet: (relPath: string) => Promise<void>;
+  openSheetInSplitView: (relPath: string) => Promise<void>;
   updateSecondaryDraft: (body: string) => void;
   flushSecondarySheet: () => Promise<boolean>;
   reset: () => void;
@@ -83,6 +84,11 @@ export const useWorkbenchViewStore = create<WorkbenchViewState>((set, get) => ({
   },
 
   setSplitOrientation: (orientation: SplitOrientation) => set({ splitOrientation: orientation }),
+
+  openSheetInSplitView: async (relPath: string) => {
+    set({ splitViewOpen: true, corkboardOpen: false });
+    await get().openSecondarySheet(relPath);
+  },
 
   openSecondarySheet: async (relPath: string) => {
     if (get().secondaryRelPath && get().secondaryRelPath !== relPath && get().secondaryIsDirty) {
@@ -212,3 +218,37 @@ export const useWorkbenchViewStore = create<WorkbenchViewState>((set, get) => ({
     });
   },
 }));
+
+registerRootLifecycleHook('workbenchView', {
+  flushForRoot: async (rootId, mountedRoots) => {
+    const state = useWorkbenchViewStore.getState();
+    if (
+      state.secondaryRelPath &&
+      state.secondaryIsDirty &&
+      !state.secondaryReadOnly &&
+      isPathInRoot(state.secondaryRelPath, rootId, mountedRoots)
+    ) {
+      const ok = await state.flushSecondarySheet();
+      if (!ok || useWorkbenchViewStore.getState().secondaryIsDirty) {
+        return false;
+      }
+    }
+    return true;
+  },
+  cleanupForRoot: (rootId, mountedRoots) => {
+    const state = useWorkbenchViewStore.getState();
+    if (state.secondaryRelPath && isPathInRoot(state.secondaryRelPath, rootId, mountedRoots)) {
+      clearSecondaryTimer();
+      useWorkbenchViewStore.setState({
+        secondaryRelPath: null,
+        secondarySummary: null,
+        secondaryBody: '',
+        secondaryDiskHash: '',
+        secondaryReadOnly: false,
+        secondaryIsDirty: false,
+        secondarySaveStatus: 'idle',
+        secondaryWordCount: 0,
+      });
+    }
+  },
+});

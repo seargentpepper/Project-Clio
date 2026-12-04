@@ -205,7 +205,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
 
         const saved = res.data;
-        useWorkspaceStore.setState({ snapshot: saved.snapshot });
+        useWorkspaceStore.getState().applySnapshot(saved.snapshot);
 
         if (saved.outcome === 'conflict_resolved') {
           const conflictName = saved.conflict_rel_path?.split('/').pop() ?? '';

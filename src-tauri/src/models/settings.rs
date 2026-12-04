@@ -151,6 +151,10 @@ pub struct UserSettings {
     pub editor_zoom_pct: u16,
     #[serde(default)]
     pub spell_language: Option<String>,
+    #[serde(default)]
+    pub backup_enabled_workspaces: Vec<String>,
+    #[serde(default)]
+    pub hide_empty_folders: bool,
 }
 
 impl UserSettings {
@@ -180,6 +184,8 @@ impl UserSettings {
             ui_zoom_pct: 100,
             editor_zoom_pct: 100,
             spell_language: None,
+            backup_enabled_workspaces: Vec::new(),
+            hide_empty_folders: false,
         }
     }
 }
@@ -192,6 +198,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub last_workspace_path: Option<String>,
     #[serde(default)]
+    pub recent_workspaces: Option<Vec<String>>,
+    #[serde(default)]
     pub editor: Option<EditorSettings>,
     #[serde(default)]
     pub ui_zoom_pct: Option<u16>,
@@ -199,6 +207,10 @@ pub struct SettingsPatch {
     pub editor_zoom_pct: Option<u16>,
     #[serde(default)]
     pub spell_language: Option<String>,
+    #[serde(default)]
+    pub backup_enabled_workspaces: Option<Vec<String>>,
+    #[serde(default)]
+    pub hide_empty_folders: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]

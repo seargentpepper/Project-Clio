@@ -113,6 +113,25 @@ impl SettingsStore {
             next.recent_workspaces.insert(0, ws_path);
             next.recent_workspaces.truncate(10);
         }
+        if let Some(recents) = patch.recent_workspaces {
+            let mut clean = Vec::with_capacity(recents.len());
+            for raw in recents {
+                let trimmed = raw.trim();
+                if !trimmed.is_empty() && !clean.iter().any(|existing: &String| existing == trimmed)
+                {
+                    clean.push(trimmed.to_string());
+                    if clean.len() >= 10 {
+                        break;
+                    }
+                }
+            }
+            next.recent_workspaces = clean;
+            if let Some(ref last) = next.last_workspace_path {
+                if !next.recent_workspaces.iter().any(|p| p == last) {
+                    next.last_workspace_path = None;
+                }
+            }
+        }
         if let Some(editor) = patch.editor {
             next.editor = editor;
         }
@@ -129,6 +148,20 @@ impl SettingsStore {
             } else {
                 Some(trimmed.to_string())
             };
+        }
+        if let Some(workspaces) = patch.backup_enabled_workspaces {
+            let mut clean = Vec::with_capacity(workspaces.len());
+            for raw in workspaces {
+                let trimmed = raw.trim();
+                if !trimmed.is_empty() && !clean.iter().any(|existing: &String| existing == trimmed)
+                {
+                    clean.push(trimmed.to_string());
+                }
+            }
+            next.backup_enabled_workspaces = clean;
+        }
+        if let Some(hide_empty) = patch.hide_empty_folders {
+            next.hide_empty_folders = hide_empty;
         }
         next.clamp_zoom();
         next.schema_version = 1;
@@ -295,5 +328,113 @@ mod tests {
         let reloaded = SettingsStore::new(dir.path()).load_or_recover();
         assert_eq!(reloaded.settings.layout.library_width, Some(180));
         assert_eq!(reloaded.settings.layout.sheet_list_width, Some(420));
+    }
+
+    #[test]
+    fn settings_store_persists_backup_enabled_workspaces_and_hide_empty_folders_with_legacy_compat()
+    {
+        let dir = tempdir().expect("tempdir");
+        let store = SettingsStore::new(dir.path());
+
+        // Legacy settings JSON without stage-7 fields loads cleanly with safe defaults
+        let legacy = serde_json::json!({
+            "schema_version": 1,
+            "theme": "light",
+            "ui_language": "es",
+            "layout": {
+                "library_open": true,
+                "sheet_list_open": true,
+                "inspector_open": false,
+                "concentration_mode": false,
+                "previous_panels": null
+            }
+        });
+        fs::write(
+            store.settings_path(),
+            serde_json::to_vec_pretty(&legacy).expect("serialize legacy"),
+        )
+        .expect("write legacy");
+
+        let loaded = store.load_or_recover();
+        assert!(!loaded.recovered_from_corrupt_config);
+        let serialized = serde_json::to_value(&loaded.settings).expect("to_value");
+        assert_eq!(
+            serialized.get("backup_enabled_workspaces"),
+            Some(&serde_json::json!([])),
+            "UserSettings must expose backup_enabled_workspaces defaulting to []"
+        );
+        assert_eq!(
+            serialized.get("hide_empty_folders"),
+            Some(&serde_json::json!(false)),
+            "UserSettings must expose hide_empty_folders defaulting to false"
+        );
+
+        let patch: SettingsPatch = serde_json::from_value(serde_json::json!({
+            "theme": null,
+            "ui_language": null,
+            "layout": null,
+            "backup_enabled_workspaces": ["/demo/novela", "/demo/novela", "/demo/poesia"],
+            "hide_empty_folders": true
+        }))
+        .expect("deserialize patch");
+
+        let updated = store.apply_patch(patch).expect("apply stage7 patch");
+        let updated_val = serde_json::to_value(&updated).expect("updated json");
+        assert_eq!(
+            updated_val.get("backup_enabled_workspaces"),
+            Some(&serde_json::json!(["/demo/novela", "/demo/poesia"]))
+        );
+        assert_eq!(
+            updated_val.get("hide_empty_folders"),
+            Some(&serde_json::json!(true))
+        );
+    }
+
+    #[test]
+    fn settings_store_updates_recent_workspaces_and_clears_removed_last_workspace() {
+        let dir = tempdir().expect("tempdir");
+        let store = SettingsStore::new(dir.path());
+
+        // First open a workspace so last_workspace_path and recent_workspaces are populated
+        store
+            .apply_patch(SettingsPatch {
+                last_workspace_path: Some("/libros/novela".to_string()),
+                ..Default::default()
+            })
+            .expect("seed novela");
+        store
+            .apply_patch(SettingsPatch {
+                last_workspace_path: Some("/notas/ideas".to_string()),
+                ..Default::default()
+            })
+            .expect("seed ideas");
+
+        // Remove /notas/ideas via SettingsPatch.recent_workspaces (deduplicates & clears stale last_workspace_path)
+        let patch: SettingsPatch = serde_json::from_value(serde_json::json!({
+            "theme": null,
+            "ui_language": null,
+            "layout": null,
+            "recent_workspaces": ["/libros/novela", "/libros/novela", "  ", "/libros/poesia"]
+        }))
+        .expect("deserialize recent_workspaces patch");
+
+        let updated = store
+            .apply_patch(patch)
+            .expect("apply recent_workspaces patch");
+        assert_eq!(
+            updated.recent_workspaces,
+            vec!["/libros/novela".to_string(), "/libros/poesia".to_string()]
+        );
+        assert_eq!(
+            updated.last_workspace_path, None,
+            "stale last_workspace_path removed from recent_workspaces must be cleared"
+        );
+
+        let reloaded = SettingsStore::new(dir.path()).load_or_recover();
+        assert_eq!(
+            reloaded.settings.recent_workspaces,
+            updated.recent_workspaces
+        );
+        assert_eq!(reloaded.settings.last_workspace_path, None);
     }
 }

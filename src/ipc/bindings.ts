@@ -31,6 +31,38 @@ async workspaceOpen(rootPath: string) : Promise<Result<WorkspaceSnapshot, AppErr
     else return { status: "error", error: e  as any };
 }
 },
+async workspaceMountFolder(rootPath: string) : Promise<Result<MountedWorkspacePayload, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_mount_folder", { rootPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceUnmountFolder(rootId: string) : Promise<Result<SessionRootsPayload, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_unmount_folder", { rootId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceListMounted() : Promise<Result<SessionRootsPayload, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_list_mounted") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceLoadFolder(folderRelPath: string, recursive: boolean) : Promise<Result<WorkspaceSnapshot, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_load_folder", { folderRelPath, recursive }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async fsCreateFolder(parentRelPath: string, name: string) : Promise<Result<WorkspaceSnapshot, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fs_create_folder", { parentRelPath, name }) };
@@ -42,6 +74,22 @@ async fsCreateFolder(parentRelPath: string, name: string) : Promise<Result<Works
 async fsCreateSheet(parentRelPath: string, name: string) : Promise<Result<CreateSheetResult, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fs_create_sheet", { parentRelPath, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsDuplicateSheet(relPath: string) : Promise<Result<CreateSheetResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_duplicate_sheet", { relPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fsCreateSheetAfter(parentRelPath: string, afterFileName: string, name: string) : Promise<Result<CreateSheetResult, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fs_create_sheet_after", { parentRelPath, afterFileName, name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -382,13 +430,16 @@ export type ExportRequest = { scope_rel_paths: string[]; format: ExportFormat; s
 export type ExportStyleId = "academic_apa_7" | "academic_mla" | "academic_chicago" | "novel_print_6x_9" | "manuscript_shunn" | "minimalist_essay" | "epub_classic" | "epub_swiss" | "epub_modern"
 export type ExportWriteResult = { output_path: string; bytes_written: number; word_count: number; page_count: number; used_pandoc: boolean; warnings: string[] }
 export type FocusMode = "off" | "paragraph" | "sentence"
-export type FolderNode = { rel_path: string; name: string; children: FolderNode[]; sheet_count: number; total_sheet_count: number }
+export type FolderNode = { rel_path: string; name: string; children: FolderNode[]; sheet_count: number; total_sheet_count: number; loaded?: boolean }
 export type GoalFilterState = "any" | "pending" | "met"
 export type HtmlMode = "full_document" | "fragment"
 export type ImportProgressEvent = { stage: string; percent: number; detail: string }
 export type ImportResult = { target_path: string; created_sheets: string[]; books_imported: number; darlings_imported: number; warnings: string[] }
 export type KeywordMatchMode = "all" | "any" | "none"
 export type LanguageOption = { code: string; native_name: string }
+export type MountStatus = "mounted" | "already_mounted" | "overlaps_existing"
+export type MountedWorkspacePayload = { root_id: string; status: MountStatus; conflict_root_name: string | null; session: SessionRootsPayload }
+export type MountedWorkspaceSnapshot = { root_id: string; root_path: string; root_name: string; tree: FolderNode; sheets: SheetSummary[] }
 export type MoveItemResult = { snapshot: WorkspaceSnapshot; new_rel_path: string; renamed_on_collision: boolean }
 export type PageOrientation = "portrait" | "landscape"
 export type PageWidth = "regular" | "wide" | "wider"
@@ -400,7 +451,8 @@ export type RenameItemResult = { snapshot: WorkspaceSnapshot; new_rel_path: stri
 export type RestoreSnapshotResult = { snapshot: WorkspaceSnapshot; document: SheetDocument; backup_snapshot: SnapshotEntry }
 export type SavedFiltersPayload = { filters: SavedSmartFilter[]; recovered_from_corruption: boolean }
 export type SavedSmartFilter = { id: string; name: string; query: SmartFilterQuery }
-export type SettingsPatch = { theme: ThemeMode | null; ui_language: string | null; layout: PanelLayoutState | null; last_workspace_path?: string | null; editor?: EditorSettings | null; ui_zoom_pct?: number | null; editor_zoom_pct?: number | null; spell_language?: string | null }
+export type SessionRootsPayload = { roots: MountedWorkspaceSnapshot[]; active_root_id: string | null }
+export type SettingsPatch = { theme: ThemeMode | null; ui_language: string | null; layout: PanelLayoutState | null; last_workspace_path?: string | null; recent_workspaces?: string[] | null; editor?: EditorSettings | null; ui_zoom_pct?: number | null; editor_zoom_pct?: number | null; spell_language?: string | null; backup_enabled_workspaces?: string[] | null; hide_empty_folders?: boolean | null }
 export type SheetDocument = { summary: SheetSummary; body_markdown: string; disk_hash: string; read_only: boolean }
 export type SheetMetaPatch = { goal?: number | null; clear_goal?: boolean; keywords?: string[] | null; synopsis?: string | null; clear_synopsis?: boolean; status?: string | null; clear_status?: boolean; bibliography?: string | null; clear_bibliography?: boolean; csl_style?: string | null; clear_csl_style?: boolean }
 export type SheetMetadata = { id?: string | null; goal?: number | null; keywords?: string[]; synopsis?: string | null; status?: string | null; bibliography?: string | null; csl_style?: string | null; created_at?: string | null }
@@ -419,8 +471,8 @@ export type SpellLanguageInfo = { code: string; label: string; source: string }
 export type SplitSheetResult = { snapshot: WorkspaceSnapshot; original_save: SheetSaveResult; new_sheet_document: SheetDocument }
 export type ThemeMode = "light" | "paper" | "night"
 export type UpdateMetaResult = { snapshot: WorkspaceSnapshot; summary: SheetSummary; new_hash: string }
-export type UserSettings = { schema_version: number; theme: ThemeMode; ui_language: string; layout: PanelLayoutState; last_workspace_path?: string | null; recent_workspaces?: string[]; editor?: EditorSettings; ui_zoom_pct?: number; editor_zoom_pct?: number; spell_language?: string | null }
-export type WorkspaceDeltaEvent = { snapshot: WorkspaceSnapshot; changed_paths: string[] }
+export type UserSettings = { schema_version: number; theme: ThemeMode; ui_language: string; layout: PanelLayoutState; last_workspace_path?: string | null; recent_workspaces?: string[]; editor?: EditorSettings; ui_zoom_pct?: number; editor_zoom_pct?: number; spell_language?: string | null; backup_enabled_workspaces?: string[]; hide_empty_folders?: boolean }
+export type WorkspaceDeltaEvent = { snapshot: WorkspaceSnapshot; changed_paths: string[]; root_id?: string | null }
 export type WorkspaceSnapshot = { root_path: string; root_name: string; tree: FolderNode; sheets: SheetSummary[] }
 export type WorkspaceSortRules = { rules: Partial<{ [key in string]: SortRuleKind }> }
 

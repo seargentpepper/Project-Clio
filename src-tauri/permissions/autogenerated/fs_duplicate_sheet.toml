@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fs-duplicate-sheet"
+description = "Enables the fs_duplicate_sheet command without any pre-configured scope."
+commands.allow = ["fs_duplicate_sheet"]
+
+[[permission]]
+identifier = "deny-fs-duplicate-sheet"
+description = "Denies the fs_duplicate_sheet command without any pre-configured scope."
+commands.deny = ["fs_duplicate_sheet"]

@@ -155,7 +155,7 @@ export const InspectorDrawer = memo(function InspectorDrawer() {
     { id: 'goals', label: t('Goals'), icon: Target },
     { id: 'properties', label: t('Properties'), icon: Tag },
     { id: 'notes', label: t('Notes'), icon: StickyNote },
-    { id: 'snapshots', label: t('Snapshots'), icon: History },
+    { id: 'snapshots', label: t('Saved Versions'), icon: History },
   ];
 
   const handleAddKeyword = async () => {
@@ -543,7 +543,7 @@ export const InspectorDrawer = memo(function InspectorDrawer() {
                         clear_synopsis: val === '',
                       });
                     }}
-                    placeholder={t('Brief scene summary for Corkboard…')}
+                    placeholder={t('Brief scene summary for Card Board…')}
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-hairline)',
@@ -664,7 +664,7 @@ export const InspectorDrawer = memo(function InspectorDrawer() {
         {activeTab === 'snapshots' && (
           <div data-testid="inspector-snapshots-panel" className="space-y-3 text-[12px]">
             {!activeRelPath ? (
-              <p className="text-[var(--ink-muted)]">{t('Select a sheet to view snapshots')}</p>
+              <p className="text-[var(--ink-muted)]">{t('Select a sheet to view saved versions')}</p>
             ) : (
               <>
                 <form
@@ -695,13 +695,13 @@ export const InspectorDrawer = memo(function InspectorDrawer() {
                     className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-medium text-white hover:brightness-95"
                   >
                     <Camera className="w-3.5 h-3.5 stroke-[1.75]" />
-                    <span>{t('Take Snapshot')}</span>
+                    <span>{t('Save Version')}</span>
                   </button>
                 </form>
 
                 {snapshots.length === 0 ? (
                   <p className="text-[11px] text-[var(--ink-muted)] pt-2">
-                    {t('No snapshots saved for this sheet yet')}
+                    {t('No saved versions for this sheet yet')}
                   </p>
                 ) : (
                   <ul className="space-y-1.5 pt-1">

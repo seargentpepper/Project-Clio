@@ -7,6 +7,7 @@ import type {
   SavedSmartFilter,
 } from '../../bridge/clioBridge';
 import { t } from '../../i18n';
+import { useAppStore } from '../../store/appStore';
 
 interface SmartFilterModalProps {
   open: boolean;
@@ -21,6 +22,8 @@ export function SmartFilterModal({
   onOpenChange,
   onSave,
 }: SmartFilterModalProps) {
+  const locale = useAppStore((s) => s.locale);
+  void locale;
   const [name, setName] = useState('');
   const [keywordsRaw, setKeywordsRaw] = useState('');
   const [keywordMode, setKeywordMode] = useState<KeywordMatchMode>('all');

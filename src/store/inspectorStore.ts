@@ -175,7 +175,7 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
 
   stashDarling: async (sourceRelPath: string, markdown: string) => {
     if (!markdown.trim()) {
-      toast.warning(t('Select text first to save in Darlings'), { duration: 3000 });
+      toast.warning(t('Select text first to save in Saved Clippings'), { duration: 3000 });
       return false;
     }
     const res = await clioBridge.stashDarling(sourceRelPath, markdown);
@@ -184,7 +184,7 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       return false;
     }
     set((state) => ({ darlings: [res.data, ...state.darlings] }));
-    toast.success(t('Saved to Darlings'), { duration: 2500 });
+    toast.success(t('Saved to Saved Clippings'), { duration: 2500 });
     return true;
   },
 

@@ -14,22 +14,24 @@ import {
 import { memo, type MouseEvent } from 'react';
 import { clioBridge, type ThemeMode } from '../../bridge/clioBridge';
 import { t } from '../../i18n';
+import { formatShortcut } from '../../lib/shortcutsCatalog';
 import { useAppStore } from '../../store/appStore';
 import { useEditorStore } from '../../store/editorStore';
 import { useExportStore } from '../../store/exportStore';
-import { useWorkspaceStore } from '../../store/workspaceStore';
+import { parseScopedRelPath, useWorkspaceStore } from '../../store/workspaceStore';
 
 const THEME_CYCLE: ThemeMode[] = ['light', 'paper', 'night'];
 
 const InspectorToggleButton = memo(function InspectorToggleButton() {
   const inspectorOpen = useAppStore((s) => s.layout.inspector_open);
+  const platform = useAppStore((s) => s.platform);
   const toggleInspector = useAppStore((s) => s.toggleInspector);
   return (
     <button
       type="button"
       data-testid="toggle-inspector-btn"
       aria-pressed={inspectorOpen}
-      title={`${t('Toggle Inspector')} (Ctrl+4)`}
+      title={`${t('Toggle Inspector')} (${formatShortcut('toggle_inspector', platform)})`}
       onClick={() => void toggleInspector()}
       className={`p-1.5 rounded-[6px] transition-colors ${
         inspectorOpen
@@ -54,7 +56,17 @@ export const TitleBar = memo(function TitleBar() {
   const toggleConcentrationMode = useAppStore((s) => s.toggleConcentrationMode);
   const setTheme = useAppStore((s) => s.setTheme);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
-  const rootName = useWorkspaceStore((s) => s.snapshot?.root_name ?? null);
+  const rootName = useWorkspaceStore((s) => {
+    const activeParsed = s.selectedSheetRelPath ? parseScopedRelPath(s.selectedSheetRelPath) : null;
+    if (activeParsed) {
+      const owner = s.mountedRoots.find((r) => r.root_id === activeParsed.rootId);
+      if (owner) return owner.root_name;
+    }
+    const focusedRoot = s.activeRootId
+      ? s.mountedRoots.find((r) => r.root_id === s.activeRootId)
+      : s.mountedRoots[0];
+    return focusedRoot?.root_name ?? s.snapshot?.root_name ?? null;
+  });
   const activeSheetTitle = useWorkspaceStore((s) => s.activePreview?.summary.title ?? null);
   const typingFadeActive = useEditorStore((s) => s.typingFadeActive);
   const requestWindowClose = useEditorStore((s) => s.requestWindowClose);
@@ -62,7 +74,7 @@ export const TitleBar = memo(function TitleBar() {
   void locale;
 
   const isInteractiveTarget = (target: EventTarget | null): boolean => {
-    if (!(target instanceof HTMLElement)) return false;
+    if (!(target instanceof Element)) return false;
     return Boolean(target.closest('button, input, a, [role="button"], [data-no-drag="true"]'));
   };
 
@@ -100,7 +112,10 @@ export const TitleBar = memo(function TitleBar() {
       onDoubleClick={handleDoubleClick}
     >
       {/* Left navigation & panel controls */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div
+        data-testid="titlebar-left-controls"
+        className="flex items-center gap-1 shrink-0"
+      >
         {platform === 'macos' && (
           <div
             data-testid="mac-traffic-lights-left"
@@ -137,7 +152,7 @@ export const TitleBar = memo(function TitleBar() {
           type="button"
           data-testid="toggle-library-btn"
           aria-pressed={libraryOpen}
-          title={`${t('Toggle Library')} (Ctrl+1)`}
+          title={`${t('Toggle Library')} (${formatShortcut('toggle_library', platform)})`}
           onClick={() => void toggleLibrary()}
           className={`p-1.5 rounded-[6px] transition-colors ${
             libraryOpen
@@ -152,7 +167,7 @@ export const TitleBar = memo(function TitleBar() {
           type="button"
           data-testid="toggle-sheetlist-btn"
           aria-pressed={sheetListOpen}
-          title={`${t('Toggle Sheet List')} (Ctrl+2)`}
+          title={`${t('Toggle Sheet List')} (${formatShortcut('toggle_sheet_list', platform)})`}
           onClick={() => void toggleSheetList()}
           className={`p-1.5 rounded-[6px] transition-colors ${
             sheetListOpen
@@ -167,7 +182,7 @@ export const TitleBar = memo(function TitleBar() {
           type="button"
           data-testid="toggle-concentration-btn"
           aria-pressed={concentrationMode}
-          title={`${t('Toggle Concentration Mode')} (Ctrl+3)`}
+          title={`${t('Toggle Concentration Mode')} (${formatShortcut('toggle_concentration', platform)})`}
           onClick={() => void toggleConcentrationMode()}
           className={`p-1.5 rounded-[6px] transition-colors ${
             concentrationMode
@@ -176,6 +191,17 @@ export const TitleBar = memo(function TitleBar() {
           }`}
         >
           <Maximize2 className="w-4 h-4 stroke-[1.75]" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="titlebar-bookshelf-btn"
+          title={t('Bookshelf')}
+          aria-label={t('Bookshelf')}
+          onClick={() => useAppStore.getState().setBookshelfOpen(true)}
+          className="p-1.5 rounded-[6px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"
+        >
+          <BookOpen className="w-4 h-4 stroke-[1.75]" />
         </button>
       </div>
 
@@ -197,35 +223,27 @@ export const TitleBar = memo(function TitleBar() {
       </div>
 
       {/* Right studio actions */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div
+        data-testid="titlebar-right-controls"
+        className="flex items-center gap-1 shrink-0"
+      >
         <button
           type="button"
           data-testid="open-command-palette-btn"
-          title={`${t('Command Palette')} (Ctrl+K)`}
+          title={`${t('Command Palette')} (${formatShortcut('command_palette', platform)})`}
           onClick={() => setCommandPaletteOpen(true)}
           className="flex items-center gap-1.5 px-2 py-1 rounded-[6px] text-[12px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"
         >
           <Search className="w-3.5 h-3.5 stroke-[1.75]" />
           <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-            {platform === 'macos' ? 'Cmd+K' : 'Ctrl+K'}
+            {formatShortcut('command_palette', platform)}
           </span>
         </button>
 
         <button
           type="button"
-          data-testid="titlebar-bookshelf-btn"
-          title={t('Bookshelf')}
-          aria-label={t('Bookshelf')}
-          onClick={() => useAppStore.getState().setBookshelfOpen(true)}
-          className="p-1.5 rounded-[6px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"
-        >
-          <BookOpen className="w-4 h-4 stroke-[1.75]" />
-        </button>
-
-        <button
-          type="button"
           data-testid="titlebar-export-btn"
-          title={`${t('Quick Export')} (Ctrl+6)`}
+          title={`${t('Quick Export')} (${formatShortcut('quick_export', platform)})`}
           aria-label={t('Quick Export')}
           onClick={() => void useExportStore.getState().openExport()}
           className="p-1.5 rounded-[6px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"

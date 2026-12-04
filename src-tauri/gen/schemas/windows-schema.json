@@ -267,6 +267,18 @@
           "markdownDescription": "Enables the fs_create_sheet command without any pre-configured scope."
         },
         {
+          "description": "Enables the fs_create_sheet_after command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-create-sheet-after",
+          "markdownDescription": "Enables the fs_create_sheet_after command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_duplicate_sheet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fs-duplicate-sheet",
+          "markdownDescription": "Enables the fs_duplicate_sheet command without any pre-configured scope."
+        },
+        {
           "description": "Enables the fs_move_item command without any pre-configured scope.",
           "type": "string",
           "const": "allow-fs-move-item",
@@ -417,10 +429,34 @@
           "markdownDescription": "Enables the spell_suggest command without any pre-configured scope."
         },
         {
+          "description": "Enables the workspace_list_mounted command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-workspace-list-mounted",
+          "markdownDescription": "Enables the workspace_list_mounted command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the workspace_load_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-workspace-load-folder",
+          "markdownDescription": "Enables the workspace_load_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the workspace_mount_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-workspace-mount-folder",
+          "markdownDescription": "Enables the workspace_mount_folder command without any pre-configured scope."
+        },
+        {
           "description": "Enables the workspace_open command without any pre-configured scope.",
           "type": "string",
           "const": "allow-workspace-open",
           "markdownDescription": "Enables the workspace_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the workspace_unmount_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-workspace-unmount-folder",
+          "markdownDescription": "Enables the workspace_unmount_folder command without any pre-configured scope."
         },
         {
           "description": "Denies the app_bootstrap command without any pre-configured scope.",
@@ -511,6 +547,18 @@
           "type": "string",
           "const": "deny-fs-create-sheet",
           "markdownDescription": "Denies the fs_create_sheet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_create_sheet_after command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-create-sheet-after",
+          "markdownDescription": "Denies the fs_create_sheet_after command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_duplicate_sheet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fs-duplicate-sheet",
+          "markdownDescription": "Denies the fs_duplicate_sheet command without any pre-configured scope."
         },
         {
           "description": "Denies the fs_move_item command without any pre-configured scope.",
@@ -663,10 +711,34 @@
           "markdownDescription": "Denies the spell_suggest command without any pre-configured scope."
         },
         {
+          "description": "Denies the workspace_list_mounted command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-workspace-list-mounted",
+          "markdownDescription": "Denies the workspace_list_mounted command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the workspace_load_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-workspace-load-folder",
+          "markdownDescription": "Denies the workspace_load_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the workspace_mount_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-workspace-mount-folder",
+          "markdownDescription": "Denies the workspace_mount_folder command without any pre-configured scope."
+        },
+        {
           "description": "Denies the workspace_open command without any pre-configured scope.",
           "type": "string",
           "const": "deny-workspace-open",
           "markdownDescription": "Denies the workspace_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the workspace_unmount_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-workspace-unmount-folder",
+          "markdownDescription": "Denies the workspace_unmount_folder command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

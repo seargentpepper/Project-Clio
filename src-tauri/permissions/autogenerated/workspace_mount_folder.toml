@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspace-mount-folder"
+description = "Enables the workspace_mount_folder command without any pre-configured scope."
+commands.allow = ["workspace_mount_folder"]
+
+[[permission]]
+identifier = "deny-workspace-mount-folder"
+description = "Denies the workspace_mount_folder command without any pre-configured scope."
+commands.deny = ["workspace_mount_folder"]

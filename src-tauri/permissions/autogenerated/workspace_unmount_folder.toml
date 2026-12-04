@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspace-unmount-folder"
+description = "Enables the workspace_unmount_folder command without any pre-configured scope."
+commands.allow = ["workspace_unmount_folder"]
+
+[[permission]]
+identifier = "deny-workspace-unmount-folder"
+description = "Denies the workspace_unmount_folder command without any pre-configured scope."
+commands.deny = ["workspace_unmount_folder"]

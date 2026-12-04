@@ -84,6 +84,8 @@ pub struct FolderNode {
     pub children: Vec<FolderNode>,
     pub sheet_count: u32,
     pub total_sheet_count: u32,
+    #[serde(default)]
+    pub loaded: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -117,6 +119,39 @@ pub struct MoveItemResult {
 pub struct WorkspaceDeltaEvent {
     pub snapshot: WorkspaceSnapshot,
     pub changed_paths: Vec<String>,
+    #[serde(default)]
+    pub root_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum MountStatus {
+    Mounted,
+    AlreadyMounted,
+    OverlapsExisting,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MountedWorkspaceSnapshot {
+    pub root_id: String,
+    pub root_path: String,
+    pub root_name: String,
+    pub tree: FolderNode,
+    pub sheets: Vec<SheetSummary>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+pub struct SessionRootsPayload {
+    pub roots: Vec<MountedWorkspaceSnapshot>,
+    pub active_root_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MountedWorkspacePayload {
+    pub root_id: String,
+    pub status: MountStatus,
+    pub conflict_root_name: Option<String>,
+    pub session: SessionRootsPayload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Default)]

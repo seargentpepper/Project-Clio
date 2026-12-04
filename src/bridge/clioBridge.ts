@@ -33,6 +33,9 @@ import {
   type ImportResult,
   type KeywordMatchMode,
   type LanguageOption,
+  type MountStatus,
+  type MountedWorkspacePayload,
+  type MountedWorkspaceSnapshot,
   type MoveItemResult,
   type PageOrientation,
   type PageWidth,
@@ -44,6 +47,7 @@ import {
   type Result as IpcResult,
   type SavedFiltersPayload,
   type SavedSmartFilter,
+  type SessionRootsPayload,
   type SettingsPatch,
   type SheetDocument,
   type SheetMetaPatch,
@@ -101,6 +105,9 @@ export type {
   IpcResult,
   KeywordMatchMode,
   LanguageOption,
+  MountStatus,
+  MountedWorkspacePayload,
+  MountedWorkspaceSnapshot,
   MoveItemResult,
   PageOrientation,
   PageWidth,
@@ -111,6 +118,7 @@ export type {
   RestoreSnapshotResult,
   SavedFiltersPayload,
   SavedSmartFilter,
+  SessionRootsPayload,
   SettingsPatch,
   SheetDocument,
   SheetMetaPatch,
@@ -195,6 +203,8 @@ let browserSettingsCache: UserSettings = {
   ui_zoom_pct: 100,
   editor_zoom_pct: 100,
   spell_language: null,
+  backup_enabled_workspaces: [],
+  hide_empty_folders: false,
 };
 
 function computeBrowserHash(content: string): string {
@@ -337,6 +347,7 @@ function buildBrowserSnapshot(rootPath: string): WorkspaceSnapshot {
       children,
       sheet_count: directSheets.length,
       total_sheet_count,
+      loaded: true,
     };
   };
 
@@ -351,11 +362,71 @@ function buildBrowserSnapshot(rootPath: string): WorkspaceSnapshot {
   };
 }
 
+let browserMountedRootsList: Array<{ root_id: string; root_path: string; root_name: string }> = [];
+let browserActiveRootId: string | null = null;
+
+function browserRootIdFor(rootPath: string): string {
+  return `r-${computeBrowserHash(rootPath.replace(/\\/g, '/').toLowerCase()).slice(0, 10)}`;
+}
+
+function scopeBrowserFolder(rootId: string, node: FolderNode): FolderNode {
+  return {
+    ...node,
+    rel_path: `root::${rootId}::${node.rel_path}`,
+    children: node.children.map((c) => scopeBrowserFolder(rootId, c)),
+  };
+}
+
+function buildBrowserMountedSnapshot(entry: {
+  root_id: string;
+  root_path: string;
+  root_name: string;
+}): MountedWorkspaceSnapshot {
+  const base = buildBrowserSnapshot(entry.root_path);
+  return {
+    root_id: entry.root_id,
+    root_path: entry.root_path,
+    root_name: entry.root_name,
+    tree: scopeBrowserFolder(entry.root_id, base.tree),
+    sheets: base.sheets.map((s) => ({
+      ...s,
+      rel_path: `root::${entry.root_id}::${s.rel_path}`,
+      folder_rel_path: `root::${entry.root_id}::${s.folder_rel_path}`,
+    })),
+  };
+}
+
+function currentBrowserSession(): SessionRootsPayload {
+  return {
+    roots: browserMountedRootsList.map(buildBrowserMountedSnapshot),
+    active_root_id: browserActiveRootId,
+  };
+}
+
+function stripBrowserScope(rawRel: string): { rootId: string | null; innerRel: string } {
+  if (!rawRel.startsWith('root::')) {
+    return { rootId: null, innerRel: rawRel };
+  }
+  const rest = rawRel.slice('root::'.length);
+  const sep = rest.indexOf('::');
+  if (sep < 0) {
+    return { rootId: null, innerRel: rawRel };
+  }
+  return {
+    rootId: rest.slice(0, sep),
+    innerRel: rest.slice(sep + 2),
+  };
+}
+
 export interface ClioBridge {
   bootstrap(): Promise<IpcResult<BootstrapPayload, AppError>>;
   updateSettings(patch: SettingsPatch): Promise<IpcResult<UserSettings, AppError>>;
   pickWorkspaceFolder(): Promise<string | null>;
   openWorkspace(rootPath: string): Promise<IpcResult<WorkspaceSnapshot, AppError>>;
+  mountFolder(rootPath: string): Promise<IpcResult<MountedWorkspacePayload, AppError>>;
+  unmountFolder(rootId: string): Promise<IpcResult<SessionRootsPayload, AppError>>;
+  listMounted(): Promise<IpcResult<SessionRootsPayload, AppError>>;
+  loadFolder(folderRelPath: string, recursive: boolean): Promise<IpcResult<WorkspaceSnapshot, AppError>>;
   readSheetPreview(relPath: string): Promise<IpcResult<SheetPreview, AppError>>;
   readSheet(relPath: string): Promise<IpcResult<SheetDocument, AppError>>;
   saveSheet(
@@ -365,6 +436,12 @@ export interface ClioBridge {
   ): Promise<IpcResult<SheetSaveResult, AppError>>;
   createFolder(parentRelPath: string, name: string): Promise<IpcResult<WorkspaceSnapshot, AppError>>;
   createSheet(parentRelPath: string, name: string): Promise<IpcResult<CreateSheetResult, AppError>>;
+  duplicateSheet(relPath: string): Promise<IpcResult<CreateSheetResult, AppError>>;
+  createSheetAfter(
+    parentRelPath: string,
+    afterFileName: string,
+    name: string,
+  ): Promise<IpcResult<CreateSheetResult, AppError>>;
   renameItem(relPath: string, newName: string): Promise<IpcResult<RenameItemResult, AppError>>;
   trashItem(relPath: string): Promise<IpcResult<WorkspaceSnapshot, AppError>>;
   setFolderOrder(
@@ -483,15 +560,34 @@ export const clioBridge: ClioBridge = {
     if (isTauriRuntime()) {
       return commands.settingsUpdate(patch);
     }
+    const nextRecent =
+      patch.recent_workspaces !== undefined && patch.recent_workspaces !== null
+        ? Array.from(
+            new Set(
+              patch.recent_workspaces.map((p) => p.trim()).filter(Boolean),
+            ),
+          ).slice(0, 10)
+        : (browserSettingsCache.recent_workspaces ?? []);
+    let nextLastWorkspace =
+      patch.last_workspace_path !== undefined && patch.last_workspace_path !== null
+        ? patch.last_workspace_path
+        : browserSettingsCache.last_workspace_path;
+    if (
+      patch.recent_workspaces !== undefined &&
+      patch.recent_workspaces !== null &&
+      nextLastWorkspace &&
+      !nextRecent.includes(nextLastWorkspace)
+    ) {
+      nextLastWorkspace = null;
+    }
+
     browserSettingsCache = {
       ...browserSettingsCache,
       theme: patch.theme ?? browserSettingsCache.theme,
       ui_language: patch.ui_language ?? browserSettingsCache.ui_language,
       layout: patch.layout ?? browserSettingsCache.layout,
-      last_workspace_path:
-        patch.last_workspace_path !== undefined && patch.last_workspace_path !== null
-          ? patch.last_workspace_path
-          : browserSettingsCache.last_workspace_path,
+      last_workspace_path: nextLastWorkspace,
+      recent_workspaces: nextRecent,
       editor: patch.editor ?? browserSettingsCache.editor,
       ui_zoom_pct:
         patch.ui_zoom_pct != null
@@ -505,6 +601,14 @@ export const clioBridge: ClioBridge = {
         patch.spell_language !== undefined
           ? patch.spell_language || null
           : browserSettingsCache.spell_language,
+      backup_enabled_workspaces:
+        patch.backup_enabled_workspaces !== undefined && patch.backup_enabled_workspaces !== null
+          ? patch.backup_enabled_workspaces
+          : browserSettingsCache.backup_enabled_workspaces,
+      hide_empty_folders:
+        patch.hide_empty_folders !== undefined && patch.hide_empty_folders !== null
+          ? patch.hide_empty_folders
+          : browserSettingsCache.hide_empty_folders,
     };
     return { status: 'ok', data: browserSettingsCache };
   },
@@ -528,11 +632,130 @@ export const clioBridge: ClioBridge = {
       return commands.workspaceOpen(rootPath);
     }
     browserRootPath = rootPath;
+    const segments = rootPath.replace(/\\/g, '/').split('/').filter(Boolean);
+    const rootName = segments[segments.length - 1] ?? 'Workspace';
+    const rootId = browserRootIdFor(rootPath);
+    browserMountedRootsList = [{ root_id: rootId, root_path: rootPath, root_name: rootName }];
+    browserActiveRootId = rootId;
+    const nextRecents = [
+      rootPath,
+      ...(browserSettingsCache.recent_workspaces ?? []).filter((p) => p !== rootPath),
+    ].slice(0, 10);
     browserSettingsCache = {
       ...browserSettingsCache,
       last_workspace_path: rootPath,
+      recent_workspaces: nextRecents,
     };
     return { status: 'ok', data: buildBrowserSnapshot(rootPath) };
+  },
+
+  async mountFolder(rootPath: string) {
+    if (isTauriRuntime()) {
+      return commands.workspaceMountFolder(rootPath);
+    }
+    const cleanNorm = rootPath.replace(/\\/g, '/').replace(/\/+$/, '');
+    const existing = browserMountedRootsList.find((r) => {
+      const rn = r.root_path.replace(/\\/g, '/').replace(/\/+$/, '');
+      return rn === cleanNorm;
+    });
+    if (existing) {
+      browserActiveRootId = existing.root_id;
+      return {
+        status: 'ok',
+        data: {
+          root_id: existing.root_id,
+          status: 'already_mounted',
+          conflict_root_name: existing.root_name,
+          session: currentBrowserSession(),
+        },
+      };
+    }
+    const overlapping = browserMountedRootsList.find((r) => {
+      const rn = r.root_path.replace(/\\/g, '/').replace(/\/+$/, '');
+      return cleanNorm.startsWith(`${rn}/`) || rn.startsWith(`${cleanNorm}/`);
+    });
+    if (overlapping) {
+      return {
+        status: 'ok',
+        data: {
+          root_id: overlapping.root_id,
+          status: 'overlaps_existing',
+          conflict_root_name: overlapping.root_name,
+          session: currentBrowserSession(),
+        },
+      };
+    }
+    const segments = cleanNorm.split('/').filter(Boolean);
+    const rootName = segments[segments.length - 1] ?? 'Workspace';
+    const rootId = browserRootIdFor(rootPath);
+    browserMountedRootsList = [
+      ...browserMountedRootsList,
+      { root_id: rootId, root_path: rootPath, root_name: rootName },
+    ];
+    browserActiveRootId = rootId;
+    const nextRecents = [
+      rootPath,
+      ...(browserSettingsCache.recent_workspaces ?? []).filter((p) => p !== rootPath),
+    ].slice(0, 10);
+    browserSettingsCache = {
+      ...browserSettingsCache,
+      recent_workspaces: nextRecents,
+    };
+    return {
+      status: 'ok',
+      data: {
+        root_id: rootId,
+        status: 'mounted',
+        conflict_root_name: null,
+        session: currentBrowserSession(),
+      },
+    };
+  },
+
+  async unmountFolder(rootId: string) {
+    if (isTauriRuntime()) {
+      return commands.workspaceUnmountFolder(rootId);
+    }
+    if (rootId === 'solo' && browserMountedRootsList.length === 1) {
+      browserMountedRootsList = [];
+      browserActiveRootId = null;
+    } else {
+      browserMountedRootsList = browserMountedRootsList.filter((r) => r.root_id !== rootId);
+      if (browserActiveRootId === rootId) {
+        browserActiveRootId = browserMountedRootsList[0]?.root_id ?? null;
+      }
+    }
+    return { status: 'ok', data: currentBrowserSession() };
+  },
+
+  async listMounted() {
+    if (isTauriRuntime()) {
+      return commands.workspaceListMounted();
+    }
+    return { status: 'ok', data: currentBrowserSession() };
+  },
+
+  async loadFolder(folderRelPath: string, recursive: boolean) {
+    if (isTauriRuntime()) {
+      return commands.workspaceLoadFolder(folderRelPath, recursive);
+    }
+    const { rootId } = stripBrowserScope(folderRelPath);
+    if (rootId) {
+      const found = browserMountedRootsList.find((r) => r.root_id === rootId);
+      if (found) {
+        const mountedSnap = buildBrowserMountedSnapshot(found);
+        return {
+          status: 'ok',
+          data: {
+            root_path: mountedSnap.root_path,
+            root_name: mountedSnap.root_name,
+            tree: mountedSnap.tree,
+            sheets: mountedSnap.sheets,
+          },
+        };
+      }
+    }
+    return { status: 'ok', data: buildBrowserSnapshot(browserRootPath) };
   },
 
   async readSheetPreview(relPath: string) {
@@ -577,7 +800,8 @@ export const clioBridge: ClioBridge = {
     if (isTauriRuntime()) {
       return commands.sheetRead(relPath);
     }
-    const found = browserSheets.find((s) => s.rel_path === relPath);
+    const { rootId, innerRel } = stripBrowserScope(relPath);
+    const found = browserSheets.find((s) => s.rel_path === innerRel);
     if (!found) {
       return {
         status: 'error',
@@ -602,10 +826,18 @@ export const clioBridge: ClioBridge = {
         },
       };
     }
+    const baseSummary = summarizeBrowserSheet(found);
+    const summary = rootId
+      ? {
+          ...baseSummary,
+          rel_path: `root::${rootId}::${baseSummary.rel_path}`,
+          folder_rel_path: `root::${rootId}::${baseSummary.folder_rel_path}`,
+        }
+      : baseSummary;
     return {
       status: 'ok',
       data: {
-        summary: summarizeBrowserSheet(found),
+        summary,
         body_markdown: found.body_markdown,
         disk_hash: computeBrowserHash(found.body_markdown),
         read_only: found.frontmatter_malformed,
@@ -617,7 +849,8 @@ export const clioBridge: ClioBridge = {
     if (isTauriRuntime()) {
       return commands.sheetSave(relPath, bodyMarkdown, expectedHash);
     }
-    const idx = browserSheets.findIndex((s) => s.rel_path === relPath);
+    const { rootId, innerRel } = stripBrowserScope(relPath);
+    const idx = browserSheets.findIndex((s) => s.rel_path === innerRel);
     if (idx < 0) {
       return {
         status: 'error',
@@ -675,14 +908,32 @@ export const clioBridge: ClioBridge = {
       body_markdown: bodyMarkdown,
       modified_ms: Date.now(),
     };
-    const summary = summarizeBrowserSheet(browserSheets[idx]);
+    const baseSummary = summarizeBrowserSheet(browserSheets[idx]);
+    const summary = rootId
+      ? {
+          ...baseSummary,
+          rel_path: `root::${rootId}::${baseSummary.rel_path}`,
+          folder_rel_path: `root::${rootId}::${baseSummary.folder_rel_path}`,
+        }
+      : baseSummary;
+    const snap = buildBrowserSnapshot(browserRootPath);
     return {
       status: 'ok',
       data: {
         outcome,
         new_hash: computeBrowserHash(bodyMarkdown),
         summary,
-        snapshot: buildBrowserSnapshot(browserRootPath),
+        snapshot: rootId
+          ? {
+              ...snap,
+              tree: scopeBrowserFolder(rootId, snap.tree),
+              sheets: snap.sheets.map((s) => ({
+                ...s,
+                rel_path: `root::${rootId}::${s.rel_path}`,
+                folder_rel_path: `root::${rootId}::${s.folder_rel_path}`,
+              })),
+            }
+          : snap,
         conflict_rel_path: conflictRelPath,
       },
     };
@@ -765,6 +1016,124 @@ export const clioBridge: ClioBridge = {
         modified_ms: Date.now(),
       },
     ];
+    return {
+      status: 'ok',
+      data: {
+        snapshot: buildBrowserSnapshot(browserRootPath),
+        created_rel_path: rel,
+      },
+    };
+  },
+
+  async duplicateSheet(relPath: string) {
+    if (isTauriRuntime()) {
+      return commands.fsDuplicateSheet(relPath);
+    }
+    const idx = browserSheets.findIndex((s) => s.rel_path === relPath);
+    if (idx < 0) {
+      return {
+        status: 'error',
+        error: {
+          code: 'IO_NOT_FOUND',
+          category: 'io',
+          message: `Sheet not found: ${relPath}`,
+          user_key: 'Requested file or folder was not found',
+          recoverable: true,
+        },
+      };
+    }
+    const source = browserSheets[idx];
+    if (source.frontmatter_malformed) {
+      return {
+        status: 'error',
+        error: {
+          code: 'METADATA_YAML_INVALID',
+          category: 'metadata' as const,
+          message: `Malformed YAML frontmatter in ${relPath}`,
+          user_key: 'YAML metadata header is malformed — file preserved intact',
+          recoverable: true,
+        },
+      };
+    }
+    const slashIdx = relPath.lastIndexOf('/');
+    const parent = slashIdx >= 0 ? relPath.slice(0, slashIdx) : '';
+    const fileName = slashIdx >= 0 ? relPath.slice(slashIdx + 1) : relPath;
+    const extIdx = fileName.lastIndexOf('.');
+    const stem = extIdx > 0 ? fileName.slice(0, extIdx) : fileName;
+    const ext = extIdx > 0 ? fileName.slice(extIdx) : '.md';
+    let copyName = `${stem} (copia)${ext}`;
+    let copyRel = parent ? `${parent}/${copyName}` : copyName;
+    let suffix = 2;
+    while (browserSheets.some((s) => s.rel_path === copyRel)) {
+      copyName = `${stem} (copia ${suffix})${ext}`;
+      copyRel = parent ? `${parent}/${copyName}` : copyName;
+      suffix += 1;
+    }
+    const cloned = {
+      ...source,
+      rel_path: copyRel,
+      modified_ms: Date.now(),
+      metadata: { ...source.metadata },
+    };
+    browserSheets = [
+      ...browserSheets.slice(0, idx + 1),
+      cloned,
+      ...browserSheets.slice(idx + 1),
+    ];
+    return {
+      status: 'ok',
+      data: {
+        snapshot: buildBrowserSnapshot(browserRootPath),
+        created_rel_path: copyRel,
+      },
+    };
+  },
+
+  async createSheetAfter(parentRelPath: string, afterFileName: string, name: string) {
+    if (isTauriRuntime()) {
+      return commands.fsCreateSheetAfter(parentRelPath, afterFileName, name);
+    }
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\')) {
+      return {
+        status: 'error',
+        error: {
+          code: 'SECURITY_INVALID_PATH',
+          category: 'security',
+          message: `Invalid sheet name: ${name}`,
+          user_key: 'Invalid setting identifier',
+          recoverable: true,
+        },
+      };
+    }
+    const stem = trimmed.replace(/\.(md|markdown)$/i, '');
+    let fileName = `${stem}.md`;
+    let rel = parentRelPath ? `${parentRelPath}/${fileName}` : fileName;
+    let suffix = 2;
+    while (browserSheets.some((s) => s.rel_path === rel)) {
+      fileName = `${stem} (${suffix}).md`;
+      rel = parentRelPath ? `${parentRelPath}/${fileName}` : fileName;
+      suffix += 1;
+    }
+    const entry = {
+      rel_path: rel,
+      body_markdown: `# ${stem}\n\n`,
+      metadata: {},
+      frontmatter_malformed: false,
+      is_cloud_placeholder: false,
+      modified_ms: Date.now(),
+    };
+    const afterRel = parentRelPath ? `${parentRelPath}/${afterFileName}` : afterFileName;
+    const afterIdx = browserSheets.findIndex((s) => s.rel_path === afterRel);
+    if (afterIdx >= 0) {
+      browserSheets = [
+        ...browserSheets.slice(0, afterIdx + 1),
+        entry,
+        ...browserSheets.slice(afterIdx + 1),
+      ];
+    } else {
+      browserSheets = [...browserSheets, entry];
+    }
     return {
       status: 'ok',
       data: {

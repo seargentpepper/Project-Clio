@@ -21,8 +21,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app::app_bootstrap,
             commands::app::settings_update,
             commands::workspace::workspace_open,
+            commands::workspace::workspace_mount_folder,
+            commands::workspace::workspace_unmount_folder,
+            commands::workspace::workspace_list_mounted,
+            commands::workspace::workspace_load_folder,
             commands::workspace::fs_create_folder,
             commands::workspace::fs_create_sheet,
+            commands::workspace::fs_duplicate_sheet,
+            commands::workspace::fs_create_sheet_after,
             commands::workspace::fs_rename_item,
             commands::workspace::fs_trash_item,
             commands::workspace::sheet_read_preview,
@@ -426,6 +432,76 @@ mod tests {
             "allow-import-neo-library",
             "allow-import-manuscript-files",
         ] {
+            assert!(cap_raw.contains(cap), "default.json must include {cap}");
+        }
+    }
+
+    #[test]
+    fn specta_exports_stage7_commands_and_capabilities() {
+        use std::path::Path;
+
+        let bindings_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/ipc/bindings.ts");
+        super::export_ts_bindings(&bindings_path).expect("specta export must succeed");
+        let generated = std::fs::read_to_string(&bindings_path).expect("read bindings.ts");
+
+        assert!(
+            generated.contains("workspaceLoadFolder"),
+            "bindings.ts must expose workspaceLoadFolder"
+        );
+
+        let cap_raw = include_str!("../capabilities/default.json");
+        assert!(
+            cap_raw.contains("allow-workspace-load-folder"),
+            "default.json must include allow-workspace-load-folder"
+        );
+    }
+
+    #[test]
+    fn specta_exports_stage8_commands_and_capabilities() {
+        use std::path::Path;
+
+        let bindings_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/ipc/bindings.ts");
+        super::export_ts_bindings(&bindings_path).expect("specta export must succeed");
+        let generated = std::fs::read_to_string(&bindings_path).expect("read bindings.ts");
+
+        for expected in [
+            "workspaceMountFolder",
+            "workspaceUnmountFolder",
+            "workspaceListMounted",
+        ] {
+            assert!(
+                generated.contains(expected),
+                "bindings.ts must expose {expected}"
+            );
+        }
+
+        let cap_raw = include_str!("../capabilities/default.json");
+        for cap in [
+            "allow-workspace-mount-folder",
+            "allow-workspace-unmount-folder",
+            "allow-workspace-list-mounted",
+        ] {
+            assert!(cap_raw.contains(cap), "default.json must include {cap}");
+        }
+    }
+
+    #[test]
+    fn specta_exports_stage10_commands_and_capabilities() {
+        use std::path::Path;
+
+        let bindings_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/ipc/bindings.ts");
+        super::export_ts_bindings(&bindings_path).expect("specta export must succeed");
+        let generated = std::fs::read_to_string(&bindings_path).expect("read bindings.ts");
+
+        for expected in ["fsDuplicateSheet", "fsCreateSheetAfter"] {
+            assert!(
+                generated.contains(expected),
+                "bindings.ts must expose {expected}"
+            );
+        }
+
+        let cap_raw = include_str!("../capabilities/default.json");
+        for cap in ["allow-fs-duplicate-sheet", "allow-fs-create-sheet-after"] {
             assert!(cap_raw.contains(cap), "default.json must include {cap}");
         }
     }

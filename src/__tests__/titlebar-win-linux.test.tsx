@@ -3,10 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clioBridge, type PlatformKind } from '../bridge/clioBridge';
 import { TitleBar } from '../components/shell/TitleBar';
 import { useAppStore } from '../store/appStore';
+import { useExportStore } from '../store/exportStore';
 
 describe('REQ-004 Right-aligned window controls on Windows and Linux without macOS traffic lights', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useAppStore.setState({
+      platform: 'windows',
+      layout: {
+        library_open: true,
+        sheet_list_open: true,
+        inspector_open: false,
+        concentration_mode: false,
+        previous_panels: null,
+        library_width: null,
+        sheet_list_width: null,
+      },
+    });
   });
 
   it.each<PlatformKind>(['windows', 'linux'])(
@@ -35,4 +48,42 @@ describe('REQ-004 Right-aligned window controls on Windows and Linux without mac
       expect(screen.queryByTestId('mac-traffic-lights-left')).not.toBeInTheDocument();
     },
   );
+
+  it('titlebar_single_click_on_nested_svg_triggers_action_without_drag_or_maximize', () => {
+    const dragSpy = vi.spyOn(clioBridge, 'startDraggingWindow').mockResolvedValue();
+    const maxSpy = vi.spyOn(clioBridge, 'toggleMaximizeWindow').mockResolvedValue();
+    const openExportSpy = vi.spyOn(useExportStore.getState(), 'openExport').mockResolvedValue();
+
+    useAppStore.setState({ platform: 'windows' });
+    render(<TitleBar />);
+
+    const libBtn = screen.getByTestId('toggle-library-btn');
+    const libSvg = libBtn.querySelector('svg');
+    const libInner = libSvg?.querySelector('path, rect, line') ?? libSvg;
+    expect(libInner).toBeTruthy();
+
+    // Single click on inner SVG/path toggles library in 1 click without dragging or maximizing
+    fireEvent.mouseDown(libInner!, { button: 0, detail: 1 });
+    fireEvent.click(libInner!);
+    expect(useAppStore.getState().layout.library_open).toBe(false);
+    expect(dragSpy).not.toHaveBeenCalled();
+
+    // Double click on SVG inside export button must not maximize window
+    const exportBtn = screen.getByTestId('titlebar-export-btn');
+    const exportSvg = exportBtn.querySelector('svg');
+    expect(exportSvg).toBeTruthy();
+    fireEvent.mouseDown(exportSvg!, { button: 0, detail: 1 });
+    fireEvent.click(exportSvg!);
+    fireEvent.doubleClick(exportSvg!);
+    expect(openExportSpy).toHaveBeenCalledTimes(1);
+    expect(dragSpy).not.toHaveBeenCalled();
+    expect(maxSpy).not.toHaveBeenCalled();
+
+    // Dragging & double-click maximize remain active on free titlebar-drag-surface
+    const dragSurface = screen.getByTestId('titlebar-drag-surface');
+    fireEvent.mouseDown(dragSurface, { button: 0, detail: 1 });
+    fireEvent.doubleClick(dragSurface);
+    expect(dragSpy).toHaveBeenCalledTimes(1);
+    expect(maxSpy).toHaveBeenCalledTimes(1);
+  });
 });

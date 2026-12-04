@@ -12,7 +12,6 @@ import {
   type ThemeMode,
 } from '../bridge/clioBridge';
 import { getSupportedLocales, setActiveLocale, t } from '../i18n';
-import { useWorkspaceStore } from './workspaceStore';
 
 const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   page_width: 'regular',
@@ -48,9 +47,18 @@ export interface AppState {
   uiZoomPct: number;
   editorZoomPct: number;
   recentWorkspaces: string[];
+  backupEnabledWorkspaces: string[];
+  hideEmptyFolders: boolean;
   commandPaletteOpen: boolean;
+  commandPaletteMode: 'all' | 'documents';
   bookshelfOpen: boolean;
+  preferencesOpen: boolean;
+  quickReferenceOpen: boolean;
+  aboutOpen: boolean;
   hydrateFromBootstrap: () => Promise<void>;
+  enableBackupForWorkspace: (rootPath: string) => Promise<void>;
+  disableBackupForWorkspace: (rootPath: string) => Promise<void>;
+  toggleHideEmptyFolders: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
   setLocale: (code: string) => Promise<void>;
   toggleLibrary: () => Promise<void>;
@@ -71,8 +79,13 @@ export interface AppState {
   adjustEditorZoom: (delta: number) => Promise<void>;
   resetEditorZoom: () => Promise<void>;
   recordRecentWorkspace: (path: string) => void;
+  removeRecentWorkspace: (path: string) => Promise<void>;
   setCommandPaletteOpen: (open: boolean) => void;
+  openCommandPalette: (mode?: 'all' | 'documents') => void;
   setBookshelfOpen: (open: boolean) => void;
+  setPreferencesOpen: (open: boolean) => void;
+  setQuickReferenceOpen: (open: boolean) => void;
+  setAboutOpen: (open: boolean) => void;
 }
 
 function syncThemeAttribute(theme: ThemeMode): void {
@@ -129,8 +142,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   uiZoomPct: 100,
   editorZoomPct: 100,
   recentWorkspaces: [],
+  backupEnabledWorkspaces: [],
+  hideEmptyFolders: false,
   commandPaletteOpen: false,
+  commandPaletteMode: 'all',
   bookshelfOpen: false,
+  preferencesOpen: false,
+  quickReferenceOpen: false,
+  aboutOpen: false,
 
   hydrateFromBootstrap: async () => {
     const res = await clioBridge.bootstrap();
@@ -152,10 +171,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         uiZoomPct,
         editorZoomPct,
         recentWorkspaces: settings.recent_workspaces ?? [],
+        backupEnabledWorkspaces: settings.backup_enabled_workspaces ?? [],
+        hideEmptyFolders: settings.hide_empty_folders ?? false,
       });
-      if (settings.last_workspace_path) {
-        void useWorkspaceStore.getState().restoreLastWorkspace(settings.last_workspace_path);
-      }
       return;
     }
     syncThemeAttribute('light');
@@ -428,11 +446,85 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ recentWorkspaces: [path, ...cur].slice(0, 10) });
   },
 
+  removeRecentWorkspace: async (path: string) => {
+    const next = get().recentWorkspaces.filter((p) => p !== path);
+    set({ recentWorkspaces: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      recent_workspaces: next,
+      editor: null,
+    });
+  },
+
   setCommandPaletteOpen: (open: boolean) => {
-    set({ commandPaletteOpen: open });
+    set({
+      commandPaletteOpen: open,
+      ...(open ? {} : { commandPaletteMode: 'all' as const }),
+    });
+  },
+
+  openCommandPalette: (mode = 'all') => {
+    set({ commandPaletteOpen: true, commandPaletteMode: mode });
   },
 
   setBookshelfOpen: (open: boolean) => {
     set({ bookshelfOpen: open });
+  },
+
+  setPreferencesOpen: (open: boolean) => {
+    set({ preferencesOpen: open });
+  },
+
+  setQuickReferenceOpen: (open: boolean) => {
+    set({ quickReferenceOpen: open });
+  },
+
+  setAboutOpen: (open: boolean) => {
+    set({ aboutOpen: open });
+  },
+
+  enableBackupForWorkspace: async (rootPath: string) => {
+    const clean = rootPath.trim();
+    if (!clean) return;
+    const prev = get().backupEnabledWorkspaces;
+    const next = prev.includes(clean) ? prev : [...prev, clean];
+    set({ backupEnabledWorkspaces: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: null,
+      backup_enabled_workspaces: next,
+    });
+  },
+
+  disableBackupForWorkspace: async (rootPath: string) => {
+    const next = get().backupEnabledWorkspaces.filter((p) => p !== rootPath);
+    set({ backupEnabledWorkspaces: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: null,
+      backup_enabled_workspaces: next,
+    });
+  },
+
+  toggleHideEmptyFolders: async () => {
+    const next = !get().hideEmptyFolders;
+    set({ hideEmptyFolders: next });
+    await persistPatchNonBlocking({
+      theme: null,
+      ui_language: null,
+      layout: null,
+      last_workspace_path: null,
+      editor: null,
+      hide_empty_folders: next,
+    });
   },
 }));

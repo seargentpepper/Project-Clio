@@ -1,0 +1,70 @@
+# Especificación de Barra de Menús: Editor Híbrido (Ulysses + Scrivener)
+
+## 1. Archivo (Gestión de documentos, versionado y salida)
+* **Nueva hoja:** Crea un documento individual vacío dentro de la carpeta o grupo activo.
+* **Nueva carpeta:** Crea un contenedor jerárquico capaz de agrupar hojas y subcarpetas.
+* **Abrir rápidamente (`⌘O`):** Abre un modal de búsqueda difusa (*fuzzy search*) para saltar a cualquier hoja o carpeta por título o etiqueta.
+* **Guardar instantánea (*Snapshot*):** Crea una copia inmutable de solo lectura del estado actual de la hoja con marca de tiempo, permitiendo comparar o restaurar versiones previas sin duplicar archivos en el árbol principal.
+* **Exportación rápida:** Convierte únicamente la hoja seleccionada (o selección múltiple) a un formato estándar (`.md`, `.docx`, `.pdf`, `.html`) sin alterar su estructura.
+* **Compilar proyecto:** Ejecuta un motor de ensamblaje que toma todas las hojas marcadas como "Incluir en compilación", aplica reglas de jerarquía (títulos de capítulo, saltos de página, numeración y estilos tipográficos) y genera un manuscrito unificado listo para publicación (`.epub`, `.pdf` maquetado o formato de guion).
+
+## 2. Edición (Manipulación de texto y estructura de bloques)
+* **Deshacer / Rehacer:** Revierte o reaplica cambios en el historial de edición del editor activo.
+* **Pegar sin formato:** Inserta el contenido del portapapeles como texto plano, eliminando estilos HTML o enriquecidos de origen.
+* **Buscar y reemplazar global:** Ejecuta búsquedas por texto exacto o expresiones regulares (*Regex*) en todo el proyecto, mostrando resultados agrupados por hoja con reemplazo individual o masivo.
+* **Dividir documento (*Split*):** Corta la hoja activa en la posición exacta del cursor, generando una nueva hoja inmediatamente debajo con el texto posterior y conservando los metadatos base.
+* **Fusionar documentos (*Merge*):** Une dos o más hojas seleccionadas secuencialmente en un único documento continuo, preservando el orden del árbol y consolidando sus notas.
+* **Revisión linguística y de estilo:** Activa el análisis de ortografía, gramática y detección de repeticiones o muletillas en tiempo real.
+
+## 3. Marcado y Formato (Sintaxis y elementos enriquecidos)
+* **Encabezados (H1 – H6):** Aplica jerarquía estructural mediante sintaxis Markdown (`#` a `######`).
+* **Énfasis de línea:** Aplica formato en línea para **negrita**, *cursiva*, ==resaltado== y ~~tachado~~.
+* **Listas estructuradas:** Convierte bloques en listas con viñetas, listas numeradas o listas de tareas interactivas (`- [ ]`).
+* **Insertar elementos:**
+  * **Enlace / Imagen:** Inserta referencias externas o incrusta recursos locales gestionados en la carpeta de medios del proyecto.
+  * **Nota al pie:** Crea una referencia vinculada al final del documento o sección durante la exportación/compilación.
+  * **Comentario al margen:** Añade una anotación editorial anclada a una selección de texto que permanece visible en el inspector lateral pero se excluye al compilar.
+  * **Tabla:** Inserta una cuadrícula editable compatible con sintaxis de tablas Markdown.
+* **Estilos de bloque:** Asigna etiquetas semánticas predefinidas (cita textual, bloque de código, separador de escena) con renderizado visual diferenciado.
+
+## 4. Visualización (Modos de lectura y distribución de interfaz)
+* **Alternar paneles:** Muestra u oculta de forma independiente los cuatro pilares de la interfaz:
+  1. *Barra lateral:* Árbol de carpetas, filtros inteligentes y papelera.
+  2. *Lista de hojas:* Vista previa de títulos, sinopsis y estado de los documentos del grupo activo.
+  3. *Editor:* Área principal de escritura.
+  4. *Inspector:* Panel derecho con sinopsis, notas del documento, metadatos e historial de instantáneas.
+* **Modos de vista del área central:**
+  * **Vista de Editor único:** Muestra únicamente la hoja seleccionada.
+  * **Vista continua (*Scrivenings*):** Concatena virtualmente todas las hojas dentro de una carpeta seleccionada para leerlas y editarlas como un solo flujo continuo, separadas por líneas divisorias sutiles.
+  * **Vista de Corcho (*Corkboard*):** Representa cada hoja hija de una carpeta como una tarjeta visual que muestra título, sinopsis y etiqueta de color, permitiendo reordenar escenas mediante arrastrar y soltar (*drag-and-drop*).
+  * **Vista de Esquema (*Outliner*):** Muestra la jerarquía de hojas en formato de tabla con columnas configurables (conteo de palabras, estado, fecha de modificación y etiquetas).
+* **Modo enfoque:** Activa pantalla completa, oculta paneles laterales y resalta únicamente la oración o párrafo activo (*Typewriter scrolling*).
+* **Tema visual:** Alterna entre paleta clara, oscura o de alto contraste.
+
+## 5. Proyecto (Métricas, metadatos y organización)
+* **Objetivos de escritura:** Configura contadores de palabras o caracteres con barras de progreso para la sesión diaria actual y para el total del manuscrito compilable.
+* **Estadísticas del proyecto:** Calcula conteo total de palabras, tiempo estimado de lectura, densidad léxica y frecuencia de términos en el alcance seleccionado.
+* **Gestor de metadatos y etiquetas:** Administra vocabularios controlados de etiquetas, estados de avance (ej. *Borrador, Revisión, Final*) y filtros dinámicos basados en reglas.
+* **Plantillas de documentos:** Define estructuras preconfiguradas (ej. *Ficha de personaje*, *Escena de guion*, *Nota de investigación*) replicables al crear una nueva hoja.
+
+## 6. Ventana y Ayuda (Entorno y respaldo)
+* **Gestión de ventanas y pestañas:** Permite abrir múltiples vistas del mismo proyecto en pestañas o ventanas separadas (ej. ver una ficha de personaje en un panel mientras se escribe un capítulo en otro).
+* **Copias de seguridad automáticas:** Programa respaldos comprimidos periódicos del proyecto completo en una ruta local o en la nube definida por el usuario.
+* **Referencia rápida:** Abre una hoja de trucos interactiva con atajos de teclado y guía de sintaxis soportada.
+
+## 0. Arquitectura de Datos y Persistencia (Regla base para el sistema)
+* **Almacenamiento abierto (*Local-First*):** Cada proyecto es una carpeta estándar en el sistema de archivos del usuario (sin bases de datos binarias cerradas).
+* **Formato de hojas:** Cada documento individual se guarda como un archivo `.md` (Markdown estándar) limpio y legible por cualquier editor externo.
+* **Metadatos desacoplados (*YAML Frontmatter*):** Cada archivo `.md` almacena sus atributos (título, sinopsis, estado, etiquetas, `incluir_en_compilacion: true/false` e ID único) en un bloque YAML en la cabecera del archivo, manteniendo el cuerpo del texto puro.
+* **Estructura del proyecto:** El orden del árbol lateral, las carpetas inteligentes y las reglas de compilación se guardan en un archivo maestro `project.json` en la raíz de la carpeta.
+* **Recursos e historial ocultos:** Las imágenes adjuntas (`/assets`), los comentarios al margen (`/comments.json`) y las instantáneas inmutables (`/snapshots`) viven en subcarpetas ocultas (`.editor/`) para no ensuciar los archivos `.md` principales.
+
+## 3. Marcado y Formato (Actualización)
+* **Modo Poesía (Bloque y comportamiento de verso):**
+  * **Sangría francesa automática (*Hanging Indent*):** Si un verso supera el ancho de la línea visible, su continuación visual cae con una sangría automática hacia la derecha, distinguiendo visualmente un verso largo de un verso nuevo.
+  * **Saltos de línea estrictos (*Hard Line Breaks*):** Al presionar `Enter` una vez, el editor inserta un salto de verso real (equivalente a `  \n` o `<br>` en Markdown) sin necesidad de dejar doble espacio manual, y doble `Enter` crea separación de estrofa.
+  * **Alineación libre de estrofa:** Permite alternar la alineación del bloque poético (izquierda, centrado o escalonado) conservando la estructura al exportar o compilar.
+
+## 4. Visualización (Actualización)
+* **Modos de vista del área central:**
+  * **Modo Poesía (Entorno de composición):** Activa tipografía monoespaciada o serif clásica con márgenes amplios, desactiva el ajuste automático de párrafos en prosa, habilita la sangría francesa en versos largos y muestra un contador discreto en el margen izquierdo con número de estrofa, número de verso y conteo de sílabas por línea.

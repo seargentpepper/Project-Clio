@@ -6,6 +6,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { SnapshotDiffResult } from '../../bridge/clioBridge';
 import { formatNumber, t } from '../../i18n';
+import { useAppStore } from '../../store/appStore';
 
 interface SnapshotDiffModalProps {
   diff: SnapshotDiffResult | null;
@@ -20,7 +21,9 @@ export function SnapshotDiffModal({
   onClose,
   onRestore,
 }: SnapshotDiffModalProps) {
+  const locale = useAppStore((s) => s.locale);
   const mergeContainerRef = useRef<HTMLDivElement | null>(null);
+  void locale;
 
   useEffect(() => {
     const parent = mergeContainerRef.current;
@@ -75,7 +78,7 @@ export function SnapshotDiffModal({
           >
             <div className="space-y-0.5">
               <Dialog.Title className="text-[14px] font-semibold text-[var(--ink-primary)]">
-                {t('Snapshot Comparison')}
+                {t('Version Comparison')}
               </Dialog.Title>
               {diff && (
                 <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
@@ -113,7 +116,7 @@ export function SnapshotDiffModal({
             style={{ borderColor: 'var(--border-subtle)' }}
             className="grid grid-cols-2 px-4 py-1.5 border-b text-[11px] font-medium text-[var(--ink-muted)] shrink-0"
           >
-            <span>{t('Snapshot Version')}</span>
+            <span>{t('Saved Version')}</span>
             <span>{t('Current Document')}</span>
           </div>
 

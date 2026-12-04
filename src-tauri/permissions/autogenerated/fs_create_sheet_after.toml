@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fs-create-sheet-after"
+description = "Enables the fs_create_sheet_after command without any pre-configured scope."
+commands.allow = ["fs_create_sheet_after"]
+
+[[permission]]
+identifier = "deny-fs-create-sheet-after"
+description = "Denies the fs_create_sheet_after command without any pre-configured scope."
+commands.deny = ["fs_create_sheet_after"]

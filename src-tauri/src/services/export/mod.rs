@@ -37,8 +37,12 @@ fn prepare_export(
     workspace: &WorkspaceService,
     request: &ExportRequest,
 ) -> Result<PreparedExport, AppError> {
-    let root = workspace
-        .active_root()
+    let root = request
+        .scope_rel_paths
+        .first()
+        .and_then(|p| workspace.resolve_root_for_path(p))
+        .map(|(r, _)| r)
+        .or_else(|| workspace.active_root())
         .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
     let manuscript = assemble_manuscript(workspace, request)?;
     let mut warnings = Vec::new();
@@ -235,8 +239,11 @@ pub fn write_export_file<F>(
 where
     F: FnMut(ExportProgressEvent),
 {
-    let root = workspace
-        .active_root()
+    let (root, resolved_primary_rel) = request
+        .scope_rel_paths
+        .first()
+        .and_then(|p| workspace.resolve_root_for_path(p))
+        .or_else(|| workspace.active_root().map(|r| (r, String::new())))
         .ok_or_else(|| AppError::not_found("No active workspace opened"))?;
 
     on_progress(ExportProgressEvent {
@@ -256,11 +263,7 @@ where
 
     let mut used_pandoc = false;
     let mut page_count = prepared.word_count.div_ceil(300).max(1);
-    let primary_rel = request
-        .scope_rel_paths
-        .first()
-        .map(String::as_str)
-        .unwrap_or("");
+    let primary_rel = resolved_primary_rel.as_str();
 
     let bytes_written: u32 = match request.format {
         ExportFormat::PlainText => {
@@ -545,5 +548,98 @@ mod tests {
         assert!(archive.by_name("[Content_Types].xml").is_ok());
         assert!(archive.by_name("word/document.xml").is_ok());
         assert!(archive.by_name("word/styles.xml").is_ok());
+    }
+
+    #[test]
+    fn export_request_json_deserializes_all_ts_style_and_paper_enum_variants() {
+        let (_dir, ws) = seed_workspace();
+
+        let styles = [
+            "academic_apa_7",
+            "academic_mla",
+            "academic_chicago",
+            "novel_print_6x_9",
+            "manuscript_shunn",
+            "minimalist_essay",
+            "epub_classic",
+            "epub_swiss",
+            "epub_modern",
+        ];
+        for s in styles {
+            let parsed: Result<ExportStyleId, _> = serde_json::from_str(&format!("\"{s}\""));
+            assert!(
+                parsed.is_ok(),
+                "failed deserializing ExportStyleId '{s}': {:?}",
+                parsed.err()
+            );
+        }
+
+        let papers = [
+            "a4",
+            "letter",
+            "legal",
+            "executive",
+            "kdp_5x_8",
+            "kdp_52_5x_8",
+            "kdp_5_5x_85",
+            "kdp_6x_9",
+        ];
+        for p in papers {
+            let parsed: Result<PaperSize, _> = serde_json::from_str(&format!("\"{p}\""));
+            assert!(
+                parsed.is_ok(),
+                "failed deserializing PaperSize '{p}': {:?}",
+                parsed.err()
+            );
+        }
+
+        let formats = [
+            "pdf",
+            "epub",
+            "docx",
+            "html",
+            "rtf",
+            "markdown",
+            "text_bundle",
+            "text_pack",
+            "plain_text",
+        ];
+        for fmt in formats {
+            let style = if fmt == "epub" {
+                "epub_classic"
+            } else {
+                "academic_apa_7"
+            };
+            let raw_json = format!(
+                r#"{{
+                    "scope_rel_paths": ["01-cap.md"],
+                    "format": "{fmt}",
+                    "style_id": "{style}",
+                    "paper_size": "a4",
+                    "orientation": "portrait",
+                    "html_mode": "full_document"
+                }}"#
+            );
+            let req: ExportRequest = serde_json::from_str(&raw_json)
+                .unwrap_or_else(|e| panic!("failed deserializing ExportRequest for {fmt}: {e}"));
+            let preview = render_preview(&ws, &req)
+                .unwrap_or_else(|e| panic!("render_preview failed for {fmt}: {}", e.message));
+            assert!(!preview.preview_html.is_empty(), "empty preview for {fmt}");
+            assert!(preview.word_count > 0, "zero words for {fmt}");
+        }
+
+        // Verify novel_print_6x_9 + kdp_6x_9 end-to-end JSON payload (matches TS exportStore)
+        let novel_json = r#"{
+            "scope_rel_paths": ["01-cap.md", "02-cap.md"],
+            "format": "pdf",
+            "style_id": "novel_print_6x_9",
+            "paper_size": "kdp_6x_9",
+            "orientation": "portrait",
+            "html_mode": "full_document"
+        }"#;
+        let novel_req: ExportRequest =
+            serde_json::from_str(novel_json).expect("must deserialize novel_print_6x_9 + kdp_6x_9");
+        let novel_preview = render_preview(&ws, &novel_req).expect("novel preview must succeed");
+        assert!(novel_preview.word_count > 0);
     }
 }

@@ -22,11 +22,13 @@ import type {
   PaperSize,
 } from '../../bridge/clioBridge';
 import { t } from '../../i18n';
+import { useAppStore } from '../../store/appStore';
 import { resolveExportScopePaths, useExportStore } from '../../store/exportStore';
 
 interface FormatTabDef {
   id: ExportFormat;
-  label: string;
+  labelKey: string;
+  translate?: boolean;
   icon: ReactNode;
   matches: (fmt: ExportFormat) => boolean;
 }
@@ -34,43 +36,45 @@ interface FormatTabDef {
 const FORMAT_TABS: FormatTabDef[] = [
   {
     id: 'pdf',
-    label: 'PDF',
+    labelKey: 'PDF',
     icon: <FileText className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'pdf',
   },
   {
     id: 'epub',
-    label: 'EPUB',
+    labelKey: 'EPUB',
     icon: <BookOpen className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'epub',
   },
   {
     id: 'docx',
-    label: 'DOCX',
+    labelKey: 'DOCX',
     icon: <FileType className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'docx',
   },
   {
     id: 'html',
-    label: 'HTML',
+    labelKey: 'HTML',
     icon: <Code2 className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'html',
   },
   {
     id: 'rtf',
-    label: 'RTF',
+    labelKey: 'RTF',
     icon: <FileText className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'rtf',
   },
   {
     id: 'markdown',
-    label: 'Markdown',
+    labelKey: 'Clean Markdown',
+    translate: true,
     icon: <FileCode className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'markdown' || f === 'text_bundle' || f === 'text_pack',
   },
   {
     id: 'plain_text',
-    label: 'Text',
+    labelKey: 'Text',
+    translate: true,
     icon: <FileText className="w-3.5 h-3.5 stroke-[1.75]" />,
     matches: (f) => f === 'plain_text',
   },
@@ -103,6 +107,7 @@ const PAPER_SIZES: Array<{ id: PaperSize; label: string }> = [
 ];
 
 export const QuickExportPopover = memo(function QuickExportPopover() {
+  const locale = useAppStore((s) => s.locale);
   const open = useExportStore((s) => s.open);
   const scopeMode = useExportStore((s) => s.scopeMode);
   const format = useExportStore((s) => s.format);
@@ -132,6 +137,8 @@ export const QuickExportPopover = memo(function QuickExportPopover() {
   const copyExportToClipboard = useExportStore((s) => s.copyExportToClipboard);
 
   const [metaExpanded, setMetaExpanded] = useState(false);
+
+  void locale;
 
   if (!open) return null;
 
@@ -244,7 +251,7 @@ export const QuickExportPopover = memo(function QuickExportPopover() {
                   }`}
                 >
                   {tab.icon}
-                  <span>{tab.label}</span>
+                  <span>{tab.translate ? t(tab.labelKey) : tab.labelKey}</span>
                 </button>
               );
             })}
@@ -286,6 +293,14 @@ export const QuickExportPopover = memo(function QuickExportPopover() {
                       </button>
                     ))}
                   </div>
+                  <p
+                    data-testid="export-markdown-purpose-note"
+                    className="text-[11px] text-[var(--ink-muted)] leading-relaxed pt-1"
+                  >
+                    {t(
+                      'Combines your selected sheets into a single clean Markdown file, stripping YAML frontmatter and private %%comments%%.',
+                    )}
+                  </p>
                 </div>
               )}
 

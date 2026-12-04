@@ -8,7 +8,12 @@ import {
 } from '../bridge/clioBridge';
 import { t } from '../i18n';
 import { AUTOSAVE_DEBOUNCE_MS, countWordsFast, type SaveStatus, useEditorStore } from './editorStore';
-import { registerGlueDeltaForwarder, useWorkspaceStore } from './workspaceStore';
+import {
+  isPathInRoot,
+  registerGlueDeltaForwarder,
+  registerRootLifecycleHook,
+  useWorkspaceStore,
+} from './workspaceStore';
 
 export const GLUE_INITIAL_BATCH = 12;
 export const GLUE_BATCH_STEP = 12;
@@ -500,3 +505,50 @@ export const useGlueStore = create<GlueState>((set, get) => ({
     });
   },
 }));
+
+registerRootLifecycleHook('glue', {
+  flushForRoot: async (rootId, mountedRoots) => {
+    const state = useGlueStore.getState();
+    if (!state.active) return true;
+    for (const relPath of state.orderedPaths) {
+      const item = state.itemsByPath[relPath];
+      if (
+        item &&
+        item.isDirty &&
+        !item.document?.read_only &&
+        isPathInRoot(relPath, rootId, mountedRoots)
+      ) {
+        const ok = await state.flushSheet(relPath);
+        if (!ok || useGlueStore.getState().itemsByPath[relPath]?.isDirty) {
+          return false;
+        }
+      }
+    }
+    return true;
+  },
+  cleanupForRoot: (rootId, mountedRoots) => {
+    const state = useGlueStore.getState();
+    if (!state.active) return;
+    const remaining = state.orderedPaths.filter((p) => !isPathInRoot(p, rootId, mountedRoots));
+    if (remaining.length === state.orderedPaths.length) return;
+    if (remaining.length === 0) {
+      state.reset();
+      return;
+    }
+    const nextItems = { ...state.itemsByPath };
+    for (const p of state.orderedPaths) {
+      if (isPathInRoot(p, rootId, mountedRoots)) {
+        clearTimerFor(p);
+        delete nextItems[p];
+      }
+    }
+    useGlueStore.setState({
+      orderedPaths: remaining,
+      itemsByPath: nextItems,
+      focusedRelPath:
+        state.focusedRelPath && isPathInRoot(state.focusedRelPath, rootId, mountedRoots)
+          ? remaining[0] ?? null
+          : state.focusedRelPath,
+    });
+  },
+});

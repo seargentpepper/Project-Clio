@@ -3,11 +3,14 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import {
   Archive,
+  BookOpen,
   ChevronRight,
   Clock,
+  EyeOff,
   FileStack,
   Filter,
   Folder,
+  FolderMinus,
   FolderOpen,
   FolderPlus,
   GripVertical,
@@ -18,7 +21,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
-import type { FolderNode, SavedSmartFilter } from '../../bridge/clioBridge';
+import type {
+  FolderNode,
+  MountedWorkspaceSnapshot,
+  SavedSmartFilter,
+} from '../../bridge/clioBridge';
 import { formatNumber, t } from '../../i18n';
 import { DEFAULT_LIBRARY_WIDTH, useAppStore } from '../../store/appStore';
 import { useInspectorStore } from '../../store/inspectorStore';
@@ -31,7 +38,9 @@ interface FolderRowProps {
   depth: number;
   selectedFolderRelPath: string | null;
   activeFilterId: string | null;
+  hideEmptyFolders: boolean;
   onSelect: (relPath: string) => void;
+  onLoadFolder: (relPath: string) => void;
   onStartRename: (relPath: string, currentName: string) => void;
   onTrash: (relPath: string) => void;
 }
@@ -42,13 +51,20 @@ function FolderTreeBranch({
   depth,
   selectedFolderRelPath,
   activeFilterId,
+  hideEmptyFolders,
   onSelect,
+  onLoadFolder,
   onStartRename,
   onTrash,
 }: FolderRowProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const isSelected = !activeFilterId && selectedFolderRelPath === node.rel_path;
-  const hasChildren = node.children.length > 0;
+  const visibleChildren = hideEmptyFolders
+    ? node.children.filter((c) => c.total_sheet_count > 0)
+    : node.children;
+  const hasChildren = visibleChildren.length > 0;
+  const showDualCount =
+    node.children.length > 0 && node.total_sheet_count !== node.sheet_count;
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } =
     useSortable({
@@ -93,29 +109,35 @@ function FolderTreeBranch({
           >
             <GripVertical className="w-2.5 h-2.5 stroke-[1.75]" />
           </button>
+          {hasChildren ? (
+            <button
+              type="button"
+              data-testid={`folder-expand-${node.rel_path}`}
+              aria-label={expanded ? t('Collapse folder') : t('Expand folder')}
+              onClick={(e) => {
+                e.stopPropagation();
+                const nextExpanded = !expanded;
+                setExpanded(nextExpanded);
+                if (nextExpanded && node.loaded === false) {
+                  onLoadFolder(node.rel_path);
+                }
+              }}
+              className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] shrink-0"
+            >
+              <ChevronRight
+                className={`w-3 h-3 stroke-[1.75] transition-transform ${
+                  expanded ? 'rotate-90' : ''
+                }`}
+              />
+            </button>
+          ) : (
+            <span className="w-3 shrink-0" />
+          )}
           <button
             type="button"
             onClick={() => onSelect(node.rel_path)}
             className="flex items-center gap-1.5 min-w-0 flex-1 text-left"
           >
-            {hasChildren ? (
-              <span
-                role="presentation"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((v) => !v);
-                }}
-                className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-              >
-                <ChevronRight
-                  className={`w-3 h-3 stroke-[1.75] transition-transform ${
-                    expanded ? 'rotate-90' : ''
-                  }`}
-                />
-              </span>
-            ) : (
-              <span className="w-3 shrink-0" />
-            )}
             <Folder
               className={`w-3.5 h-3.5 stroke-[1.75] shrink-0 ${
                 isSelected ? 'text-[var(--clio-accent)]' : ''
@@ -154,19 +176,25 @@ function FolderTreeBranch({
               </button>
             </div>
           )}
-          <span className="clio-counter tabular-nums text-[11px] text-[var(--ink-muted)]">
-            {formatNumber(node.total_sheet_count)}
+          <span
+            data-testid={`folder-counter-${node.rel_path}`}
+            title={showDualCount ? t('Direct sheets / Total including subfolders') : undefined}
+            className="clio-counter tabular-nums text-[11px] text-[var(--ink-muted)]"
+          >
+            {showDualCount
+              ? `${formatNumber(node.sheet_count)} / ${formatNumber(node.total_sheet_count)}`
+              : formatNumber(node.total_sheet_count)}
           </span>
         </div>
       </div>
 
       {hasChildren && expanded && (
         <SortableContext
-          items={node.children.map((c) => `folder:${c.rel_path}`)}
+          items={visibleChildren.map((c) => `folder:${c.rel_path}`)}
           strategy={verticalListSortingStrategy}
         >
           <ul className="space-y-0.5 mt-0.5">
-            {node.children.map((child) => (
+            {visibleChildren.map((child) => (
               <FolderTreeBranch
                 key={child.rel_path}
                 node={child}
@@ -174,7 +202,152 @@ function FolderTreeBranch({
                 depth={depth + 1}
                 selectedFolderRelPath={selectedFolderRelPath}
                 activeFilterId={activeFilterId}
+                hideEmptyFolders={hideEmptyFolders}
                 onSelect={onSelect}
+                onLoadFolder={onLoadFolder}
+                onStartRename={onStartRename}
+                onTrash={onTrash}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      )}
+    </li>
+  );
+}
+
+interface MountedRootSectionProps {
+  root: MountedWorkspaceSnapshot;
+  selectedFolderRelPath: string | null;
+  activeFilterId: string | null;
+  hideEmptyFolders: boolean;
+  onSelect: (relPath: string) => void;
+  onLoadFolder: (relPath: string) => void;
+  onStartRename: (relPath: string, currentName: string) => void;
+  onTrash: (relPath: string) => void;
+  onRequestNewFolder: (parentRelPath: string) => void;
+  onUnmount: (rootId: string) => void;
+}
+
+function MountedRootSection({
+  root,
+  selectedFolderRelPath,
+  activeFilterId,
+  hideEmptyFolders,
+  onSelect,
+  onLoadFolder,
+  onStartRename,
+  onTrash,
+  onRequestNewFolder,
+  onUnmount,
+}: MountedRootSectionProps) {
+  const [expanded, setExpanded] = useState(true);
+  const { setNodeRef, isOver } = useDroppable({
+    id: `folder-root:${root.root_id}`,
+    data: { kind: 'folder-root', relPath: root.tree.rel_path },
+  });
+
+  const isSelected = !activeFilterId && selectedFolderRelPath === root.tree.rel_path;
+  const visibleChildren = hideEmptyFolders
+    ? root.tree.children.filter((c) => c.total_sheet_count > 0)
+    : root.tree.children;
+  const showDualCount =
+    root.tree.children.length > 0 && root.tree.total_sheet_count !== root.tree.sheet_count;
+
+  return (
+    <li data-testid={`root-section-${root.root_id}`} className="pt-1">
+      <div
+        ref={setNodeRef}
+        className={`group flex items-center justify-between px-1.5 py-1 rounded-[6px] transition-colors ${
+          isOver
+            ? 'ring-1 ring-[var(--clio-accent)] bg-[var(--bg-active)] text-[var(--ink-primary)]'
+            : isSelected
+              ? 'bg-[var(--bg-active)] text-[var(--ink-primary)] font-medium'
+              : 'text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+        }`}
+      >
+        <div className="flex items-center gap-1 min-w-0 flex-1">
+          {visibleChildren.length > 0 ? (
+            <button
+              type="button"
+              aria-label={expanded ? t('Collapse folder') : t('Expand folder')}
+              onClick={() => setExpanded((v) => !v)}
+              className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] shrink-0"
+            >
+              <ChevronRight
+                className={`w-3 h-3 stroke-[1.75] transition-transform ${
+                  expanded ? 'rotate-90' : ''
+                }`}
+              />
+            </button>
+          ) : (
+            <span className="w-4 shrink-0" />
+          )}
+          <button
+            type="button"
+            data-testid={`root-select-btn-${root.root_id}`}
+            onClick={() => onSelect(root.tree.rel_path)}
+            className="flex items-center gap-1.5 min-w-0 flex-1 text-left"
+          >
+            <FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-[var(--clio-accent)] shrink-0" />
+            <span className="truncate text-[12px] font-semibold">{root.root_name}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            title={t('New Folder')}
+            aria-label={`${t('New Folder')} — ${root.root_name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestNewFolder(root.tree.rel_path);
+            }}
+            className="hidden group-hover:inline-flex p-0.5 rounded text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+          >
+            <FolderPlus className="w-3 h-3 stroke-[1.75]" />
+          </button>
+          <button
+            type="button"
+            data-testid={`unmount-root-btn-${root.root_id}`}
+            title={t('Release from session')}
+            aria-label={`${t('Release from session')}: ${root.root_name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onUnmount(root.root_id);
+            }}
+            className="p-0.5 rounded text-[var(--ink-muted)] hover:text-[#D9383A] hover:bg-[var(--bg-hover)] transition-colors"
+          >
+            <FolderMinus className="w-3 h-3 stroke-[1.75]" />
+          </button>
+          <span
+            title={showDualCount ? t('Direct sheets / Total including subfolders') : undefined}
+            className="clio-counter tabular-nums text-[11px] text-[var(--ink-muted)] pl-0.5"
+          >
+            {showDualCount
+              ? `${formatNumber(root.tree.sheet_count)} / ${formatNumber(root.tree.total_sheet_count)}`
+              : formatNumber(root.tree.total_sheet_count)}
+          </span>
+        </div>
+      </div>
+
+      {expanded && visibleChildren.length > 0 && (
+        <SortableContext
+          items={visibleChildren.map((c) => `folder:${c.rel_path}`)}
+          strategy={verticalListSortingStrategy}
+        >
+          <ul className="space-y-0.5 mt-0.5 pl-1">
+            {visibleChildren.map((child) => (
+              <FolderTreeBranch
+                key={child.rel_path}
+                node={child}
+                parentRelPath={root.tree.rel_path}
+                depth={0}
+                selectedFolderRelPath={selectedFolderRelPath}
+                activeFilterId={activeFilterId}
+                hideEmptyFolders={hideEmptyFolders}
+                onSelect={onSelect}
+                onLoadFolder={onLoadFolder}
                 onStartRename={onStartRename}
                 onTrash={onTrash}
               />
@@ -189,12 +362,17 @@ function FolderTreeBranch({
 export const LibrarySidebar = memo(function LibrarySidebar() {
   const locale = useAppStore((s) => s.locale);
   const libraryWidth = useAppStore((s) => s.layout.library_width ?? DEFAULT_LIBRARY_WIDTH);
+  const hideEmptyFolders = useAppStore((s) => s.hideEmptyFolders);
+  const toggleHideEmptyFolders = useAppStore((s) => s.toggleHideEmptyFolders);
   const snapshot = useWorkspaceStore((s) => s.snapshot);
+  const mountedRoots = useWorkspaceStore((s) => s.mountedRoots);
   const selectedFolderRelPath = useWorkspaceStore((s) => s.selectedFolderRelPath);
   const savedFilters = useWorkspaceStore((s) => s.savedFilters);
   const activeFilterId = useWorkspaceStore((s) => s.activeFilterId);
-  const pickAndOpenWorkspace = useWorkspaceStore((s) => s.pickAndOpenWorkspace);
+  const pickAndMountFolder = useWorkspaceStore((s) => s.pickAndMountFolder);
+  const unmountFolder = useWorkspaceStore((s) => s.unmountFolder);
   const selectFolder = useWorkspaceStore((s) => s.selectFolder);
+  const loadFolder = useWorkspaceStore((s) => s.loadFolder);
   const selectSmartFilter = useWorkspaceStore((s) => s.selectSmartFilter);
   const upsertSmartFilter = useWorkspaceStore((s) => s.upsertSmartFilter);
   const deleteSmartFilter = useWorkspaceStore((s) => s.deleteSmartFilter);
@@ -212,7 +390,7 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
     }
   }, [snapshot, loadDarlings]);
 
-  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [creatingFolderParent, setCreatingFolderParent] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -221,24 +399,43 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
 
   const { setNodeRef: setRootDropRef, isOver: isOverRoot } = useDroppable({
     id: 'folder-root',
-    data: { kind: 'folder-root', relPath: '' },
+    data: { kind: 'folder-root', relPath: mountedRoots[0]?.tree.rel_path ?? '' },
   });
 
   void locale;
 
-  const totalSheets = snapshot ? snapshot.sheets.length : 0;
+  const totalSheets =
+    mountedRoots.length > 0
+      ? mountedRoots.reduce(
+          (acc, r) =>
+            acc +
+            (r.tree.total_sheet_count > 0 || r.sheets.length === 0
+              ? r.tree.total_sheet_count
+              : r.sheets.length),
+          0,
+        )
+      : snapshot
+        ? snapshot.tree.total_sheet_count > 0 || snapshot.sheets.length === 0
+          ? snapshot.tree.total_sheet_count
+          : snapshot.sheets.length
+        : 0;
+  const visibleRootChildren = snapshot
+    ? hideEmptyFolders
+      ? snapshot.tree.children.filter((c) => c.total_sheet_count > 0)
+      : snapshot.tree.children
+    : [];
 
   const handleCreateFolderSubmit = async () => {
     const trimmed = newFolderName.trim();
     if (!trimmed) {
-      setCreatingFolder(false);
+      setCreatingFolderParent(null);
       return;
     }
-    const parent = selectedFolderRelPath ?? '';
+    const parent = creatingFolderParent ?? selectedFolderRelPath ?? mountedRoots[0]?.tree.rel_path ?? '';
     const ok = await createFolder(parent, trimmed);
     if (ok) {
       setNewFolderName('');
-      setCreatingFolder(false);
+      setCreatingFolderParent(null);
     }
   };
 
@@ -286,16 +483,49 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
         <div>
           <div className="flex items-center justify-between px-2 mb-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] truncate">
-              {snapshot ? snapshot.root_name : t('Library')}
+              {mountedRoots.length > 1 ? t('Session') : snapshot ? snapshot.root_name : t('Library')}
             </h2>
             <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                data-testid="sidebar-bookshelf-btn"
+                title={t('Bookshelf')}
+                aria-label={t('Bookshelf')}
+                onClick={() => useAppStore.getState().setBookshelfOpen(true)}
+                className="p-1 rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--clio-accent)] hover:bg-[var(--bg-hover)] transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+              </button>
+              {snapshot && (
+                <button
+                  type="button"
+                  data-testid="toggle-hide-empty-folders-btn"
+                  aria-pressed={hideEmptyFolders}
+                  title={hideEmptyFolders ? t('Show empty folders') : t('Hide empty folders')}
+                  aria-label={hideEmptyFolders ? t('Show empty folders') : t('Hide empty folders')}
+                  onClick={() => void toggleHideEmptyFolders()}
+                  className={`p-1 rounded-[6px] transition-colors ${
+                    hideEmptyFolders
+                      ? 'text-[var(--clio-accent)] bg-[var(--bg-active)]'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <EyeOff className="w-3.5 h-3.5 stroke-[1.75]" />
+                </button>
+              )}
               {snapshot && (
                 <button
                   type="button"
                   data-testid="new-folder-btn"
                   title={t('New Folder')}
                   aria-label={t('New Folder')}
-                  onClick={() => setCreatingFolder((v) => !v)}
+                  onClick={() =>
+                    setCreatingFolderParent((cur) =>
+                      cur !== null
+                        ? null
+                        : (selectedFolderRelPath ?? mountedRoots[0]?.tree.rel_path ?? ''),
+                    )
+                  }
                   className="p-1 rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                 >
                   <FolderPlus className="w-3.5 h-3.5 stroke-[1.75]" />
@@ -303,10 +533,10 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
               )}
               <button
                 type="button"
-                data-testid="sidebar-open-folder-btn"
-                title={t('Open Folder…')}
-                aria-label={t('Open Folder…')}
-                onClick={() => void pickAndOpenWorkspace()}
+                data-testid="sidebar-mount-folder-btn"
+                title={t('Add Folder to Session…')}
+                aria-label={t('Add Folder to Session…')}
+                onClick={() => void pickAndMountFolder()}
                 className="p-1 rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--clio-accent)] hover:bg-[var(--bg-hover)] transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
@@ -314,7 +544,7 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
             </div>
           </div>
 
-          {creatingFolder && (
+          {creatingFolderParent !== null && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -328,9 +558,9 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
                 data-testid="new-folder-input"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                onBlur={() => setCreatingFolder(false)}
+                onBlur={() => setCreatingFolderParent(null)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setCreatingFolder(false);
+                  if (e.key === 'Escape') setCreatingFolderParent(null);
                 }}
                 placeholder={t('New Folder')}
                 style={{
@@ -393,12 +623,31 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
               </button>
             </li>
 
-            {snapshot ? (
+            {mountedRoots.length > 0 ? (
+              mountedRoots.map((root) => (
+                <MountedRootSection
+                  key={root.root_id}
+                  root={root}
+                  selectedFolderRelPath={selectedFolderRelPath}
+                  activeFilterId={activeFilterId}
+                  hideEmptyFolders={hideEmptyFolders}
+                  onSelect={(rel) => selectFolder(rel)}
+                  onLoadFolder={(rel) => void loadFolder(rel, false)}
+                  onStartRename={(rel, name) => {
+                    setRenamingPath(rel);
+                    setRenameValue(name);
+                  }}
+                  onTrash={(rel) => void trashItem(rel)}
+                  onRequestNewFolder={(parentRel) => setCreatingFolderParent(parentRel)}
+                  onUnmount={(id) => void unmountFolder(id)}
+                />
+              ))
+            ) : snapshot ? (
               <SortableContext
-                items={snapshot.tree.children.map((c) => `folder:${c.rel_path}`)}
+                items={visibleRootChildren.map((c) => `folder:${c.rel_path}`)}
                 strategy={verticalListSortingStrategy}
               >
-                {snapshot.tree.children.map((child) => (
+                {visibleRootChildren.map((child) => (
                   <FolderTreeBranch
                     key={child.rel_path}
                     node={child}
@@ -406,7 +655,9 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
                     depth={0}
                     selectedFolderRelPath={selectedFolderRelPath}
                     activeFilterId={activeFilterId}
+                    hideEmptyFolders={hideEmptyFolders}
                     onSelect={(rel) => selectFolder(rel)}
+                    onLoadFolder={(rel) => void loadFolder(rel, false)}
                     onStartRename={(rel, name) => {
                       setRenamingPath(rel);
                       setRenameValue(name);
@@ -419,12 +670,12 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
               <li>
                 <button
                   type="button"
-                  onClick={() => void pickAndOpenWorkspace()}
+                  onClick={() => void pickAndMountFolder()}
                   className="w-full flex items-center justify-between px-2 py-1.5 rounded-[6px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"
                 >
                   <span className="flex items-center gap-2 truncate">
                     <FolderOpen className="w-3.5 h-3.5 stroke-[1.75] shrink-0" />
-                    <span className="truncate text-[13px]">{t('Open Folder…')}</span>
+                    <span className="truncate text-[13px]">{t('Add Folder to Session…')}</span>
                   </span>
                 </button>
               </li>
@@ -539,7 +790,7 @@ export const LibrarySidebar = memo(function LibrarySidebar() {
                       darlingsOpen ? 'text-[var(--clio-accent)]' : ''
                     }`}
                   />
-                  <span className="truncate text-[13px]">{t('Darlings')}</span>
+                  <span className="truncate text-[13px]">{t('Saved Clippings')}</span>
                 </span>
                 <span
                   data-testid="sidebar-darlings-count"

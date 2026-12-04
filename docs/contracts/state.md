@@ -35,3 +35,18 @@ Cada entidad de Clio tiene **una sola fuente de verdad autoritativa**. Los demá
    - Se mantiene el texto actual en el editor, se crea una hoja hermana de conflicto con la versión externa y se emite `fs://conflict-resolved` para notificar de forma discreta.
 4. **Orden de guardado en Modo *Glue*:** Cada instancia de `CodeMirror 6` dentro de `<GlueEditorStack />` administra su propio estado `dirty` y `expectedHash`; las hojas no tocadas jamás disparan `sheet_save`.
 5. **Reconstrucción de caché:** Si `.clio-cache.sqlite` falta o está corrupto, Rust lo elimina y lo reconstruye automáticamente desde los `.md` del disco sin error visible para el usuario.
+
+---
+
+## 4. Evolución de Estado Planificada (Roadmap `v1.1` / `v1.2`)
+
+> **Estado:** `PLANIFICADO` — define la propiedad autoritativa que guiará las Etapas 7 a 12 para corregir `GAP-07` a `GAP-10` sin duplicar fuentes de verdad.
+
+| Entidad o flujo | Cambio de propiedad / sincronización planificado | Etapa |
+| :--- | :--- | :--- |
+| **Árbol de carpetas y conteo perezoso (`WorkspaceIndex`)** | Rust deja de expandir y leer recursivamente ramas sin interés en el arranque; mantiene carga perezosa padre → hijo (con recorrido ligero solo de nombres `.md` si se solicita conteo global, sin leer cuerpos de archivos binarios/multimedia) y aplica **actualizaciones incrementales** tras `sheet_save`, `fs_create_*`, `fs_rename_item` y `fs_trash_item` en lugar de re-escanear el árbol entero. | Etapa 7 |
+| **Vigilancia `notify` (`WorkspaceWatcher`)** | El filtro de ignorados y extensión `.md`/`.markdown` se evalúa **antes** de inspeccionar metadatos o leer bytes para *Write Fingerprints*, evitando lecturas en RAM de archivos multimedia o descargas temporales dentro del árbol. | Etapa 7 |
+| **Respaldos `.zip` en streaming** | El servicio de respaldo escribe por streaming directo a archivo temporal (`.tmp`) sin acumular el archivo comprimido completo en RAM, restringido exclusivamente a archivos del proyecto (`.md`, `.markdown`, `.bib`, `.clio/` e imágenes referenciadas bajo umbral seguro) y sujeto a política configurable (`backup_auto_daily`). | Etapa 7 |
+| **Alcance de vista y filtros locales de carpeta (`LayoutStore` / `WorkspaceStore`)** | El estado efímero de navegación incorpora `includeSubfolders` (ver solo hojas directas vs. incluir subcarpetas) y `hideEmptyFolders` (ocultar carpetas sin `.md`), persistidos como preferencia local de dispositivo en `UserSettings` cuando corresponda, manteniendo a Disco/Rust como única verdad de las rutas. | Etapa 7 |
+| **Sesión Multi-Directorio Temporal y Estantería** | `WorkspaceService` evoluciona de raíz única a mapa de raíces montadas (`mounted_roots`) y `WorkspaceWatcher` independiente por raíz; el estado de sesión en frontend arranca temporal y permite añadir o soltar raíces de una en una haciendo *flush* previo si hay cambios sin guardar; los archivos `.md` con cabeceras YAML y metadatos en las carpetas donde se trabajó permanecen intactos en disco tras soltar cada directorio. | Etapa 8 *(IMPLEMENTADO — Iteración 8)* |
+| **Estado efímero de Barra de Menús, Preferencias y Menú Contextual del Corcho** | La apertura/cierre de menús desplegables, modal de Preferencias (`Ctrl+,`) y menú contextual de tarjeta en el Corcho viven exclusivamente en el Frontend (React), sin duplicar estado de negocio; toda mutación de orden, estado o duplicación se confirma contra Rust y sincroniza `WorkspaceStore`. | Etapas 9–10 |
